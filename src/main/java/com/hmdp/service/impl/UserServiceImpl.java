@@ -13,16 +13,21 @@ import com.hmdp.service.IUserService;
 import com.hmdp.utils.RedisConstants;
 import com.hmdp.utils.RegexUtils;
 import com.hmdp.utils.SystemConstants;
+import com.hmdp.utils.UserHolder;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.BeanUtils;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.data.redis.connection.BitFieldSubCommands;
 import org.springframework.data.redis.core.RedisTemplate;
 import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.stereotype.Service;
 
 import javax.annotation.Resource;
 import javax.servlet.http.HttpSession;
+import java.time.LocalDateTime;
+import java.time.format.DateTimeFormatter;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.concurrent.TimeUnit;
 
@@ -118,6 +123,65 @@ public class UserServiceImpl extends ServiceImpl<UserMapper, User> implements IU
         //7.4把token返回给客户端
 
         return Result.ok(token);
+    }
+
+
+    //用户今日签到
+    @Override
+    public Result sign() {
+        //获取用户
+        Long id = UserHolder.getUser().getId();
+        //获取日期
+        LocalDateTime now = LocalDateTime.now();
+        String date = now.format(DateTimeFormatter.ofPattern("yyyyMM"));
+        //拼接key
+        String key = RedisConstants.USER_SIGN_KEY+id+date;
+        //获取今天是本月的第几天
+        int dayOfMonth = now.getDayOfMonth();
+        //写入redis setbit key offset 1
+        stringRedisTemplate.opsForValue().setBit(key,dayOfMonth-1,true);
+        return Result.ok();
+    }
+
+    //统计连续签到天数
+    @Override
+    public Result signCount() {
+        //获取用户
+        Long id = UserHolder.getUser().getId();
+        //获取日期
+        LocalDateTime now = LocalDateTime.now();
+        String date = now.format(DateTimeFormatter.ofPattern("yyyyMM"));
+        //拼接key
+        String key = RedisConstants.USER_SIGN_KEY+id+date;
+        //获取今天是本月的第几天
+        int dayOfMonth = now.getDayOfMonth();
+        //1.获取本月戒指今天为止所有的签到记录，返回的是十进制，再处理
+        List<Long> result = stringRedisTemplate.opsForValue().bitField(
+                key, BitFieldSubCommands.create()
+                        .get(BitFieldSubCommands.BitFieldType.unsigned(dayOfMonth)).valueAt(0)
+        );
+        if (result == null || result.isEmpty()) {
+            return Result.ok(0);
+        }
+        Long num = result.get(0);
+        if(num == null || num==0){
+            return Result.ok(0);
+        }
+        //2.循环遍历
+        int cnt=0;
+        while(true) {
+            //3.与1做与运算，得到最后一个bit位
+            if((num&1)==0){
+                break;
+            }
+            else{
+                cnt++;
+            }
+            //3.1为0 未签到结束
+            //3.2为1，计数器+1
+            num>>>=1;
+        }
+        return Result.ok(cnt);
     }
 
     private User createWithPhone(String phone) {
