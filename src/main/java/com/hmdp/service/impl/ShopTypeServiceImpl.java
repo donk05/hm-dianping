@@ -50,7 +50,7 @@ public class ShopTypeServiceImpl extends ServiceImpl<ShopTypeMapper, ShopType> i
 
         List<ShopType> typeList = query().orderByAsc("sort").list();
 
-        if(typeList==null && typeList.isEmpty()){
+        if(typeList==null || typeList.isEmpty()){
             return Result.fail("没有查到店铺分类信息");
 
         }

@@ -25,6 +25,8 @@ import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.data.redis.domain.geo.GeoReference;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 
 import javax.annotation.Resource;
 import java.time.LocalDateTime;
@@ -157,14 +159,20 @@ public class ShopServiceImpl extends ServiceImpl<ShopMapper, Shop> implements IS
         //2.1获取互斥锁(每个店铺都有一个锁key)
         String lockKey = RedisConstants.LOCK_SHOP_KEY + id;
         Shop shop = null;
-        try {
-            boolean idLock = tryLock(lockKey);
+        boolean idLock = tryLock(lockKey);
             //2.2判断获取是否成功
-            if(!idLock){
-                //2.3失败，休眠并重试
-                Thread.sleep(50);
-                return queryWithMutex(id);
-            }
+            //防止线程之间return后主席那个finally删掉别人的锁
+                   if (!isLock) {
+                  try {
+                      Thread.sleep(50);
+                  } catch (InterruptedException e) {
+                      Thread.currentThread().interrupt();   // 恢复中断标记，好习惯
+                      throw new RuntimeException(e);
+                  }
+                  return queryWithMutex(id);
+              }
+        try {
+
 
             //此时获取锁成功，需要再次驾车呢redis缓存是否存在
                 //从redis查缓存
@@ -277,7 +285,8 @@ public class ShopServiceImpl extends ServiceImpl<ShopMapper, Shop> implements IS
     }*/
 
     //更新店铺
-    //策略，先更新数据库，再删除缓存，更安全
+    //策略：先更新数据库，事务提交后再刷新缓存（缓存是逻辑过期结构，不能直接删除）
+    //如果店铺查询用的穿透和互斥锁的方式，就可以采用原来的先更新数据库，再删除缓存，因为当缓存未命中时，会自动查询数据库->写回缓存
     @Transactional
     @Override
     public Result updata(Shop shop) {
@@ -287,8 +296,24 @@ public class ShopServiceImpl extends ServiceImpl<ShopMapper, Shop> implements IS
         }
         //1.更新数据库
         updateById(shop);
-        //2.删除缓存
-        stringRedisTemplate.delete(RedisConstants.CACHE_SHOP_KEY+ id);
+
+//        //2.删除缓存
+//        stringRedisTemplate.delete(RedisConstants.CACHE_SHOP_KEY+ id);
+
+
+
+        //2.事务内查出更新后的数据
+        Shop updated = getById(id);
+        //3.事务提交后再写入缓存，保证缓存里是已提交的数据
+        TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+            @Override
+            public void afterCommit() {
+                if (updated != null) {
+                    cacheClient.setWIthLogicalExpire(RedisConstants.CACHE_SHOP_KEY + id, updated,
+                            RedisConstants.CACHE_SHOP_TTL, TimeUnit.MINUTES);
+                }
+            }
+        });
 
         return Result.ok();
     }
