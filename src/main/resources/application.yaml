@@ -5,13 +5,13 @@ spring:
     name: hmdp
   datasource:
     driver-class-name: com.mysql.jdbc.Driver
-    url: jdbc:mysql://127.0.0.1:3306/hmdp?useSSL=false&serverTimezone=UTC
-    username: root
-    password: "050510"
+    url: ${MYSQL_URL:jdbc:mysql://127.0.0.1:3306/hmdp?useSSL=false&serverTimezone=UTC}
+    username: ${MYSQL_USERNAME:root}
+    password: ${MYSQL_PASSWORD}
   redis:
-    host: 127.0.0.1
-    port: 6379
-    password: "050510"
+    host: ${REDIS_HOST:127.0.0.1}
+    port: ${REDIS_PORT:6379}
+    password: ${REDIS_PASSWORD}
     lettuce:
       pool:
         max-active: 10
@@ -25,3 +25,25 @@ mybatis-plus:
 logging:
   level:
     com.hmdp: debug
+
+# RocketMQ Remoting Java SDK configuration. Every value can be overridden by
+# an environment variable when deploying to another machine.
+rocketmq:
+  name-server: ${ROCKETMQ_NAME_SERVER:127.0.0.1:9876}
+  producer-group: ${ROCKETMQ_PRODUCER_GROUP:hmdp-seckill-producer}
+  consumer-group: ${ROCKETMQ_CONSUMER_GROUP:hmdp-seckill-consumer}
+  topic: ${ROCKETMQ_SECKILL_TOPIC:hmdp-seckill-order-topic}
+  tag: ${ROCKETMQ_SECKILL_TAG:SECKILL_ORDER}
+  send-timeout: ${ROCKETMQ_SEND_TIMEOUT:3000}
+  retry-times-when-send-failed: ${ROCKETMQ_SEND_RETRY_TIMES:2}
+  consumer-thread-min: ${ROCKETMQ_CONSUMER_THREAD_MIN:4}
+  consumer-thread-max: ${ROCKETMQ_CONSUMER_THREAD_MAX:8}
+  max-reconsume-times: ${ROCKETMQ_MAX_RECONSUME_TIMES:16}
+  max-send-attempts: ${ROCKETMQ_MAX_SEND_ATTEMPTS:8}
+  outbox-scan-interval-ms: ${ROCKETMQ_OUTBOX_SCAN_INTERVAL_MS:5000}
+  outbox-initial-delay-ms: ${ROCKETMQ_OUTBOX_INITIAL_DELAY_MS:10000}
+  pending-timeout-seconds: ${ROCKETMQ_OUTBOX_PENDING_TIMEOUT_SECONDS:60}
+  sending-lease-seconds: ${ROCKETMQ_OUTBOX_SENDING_LEASE_SECONDS:60}
+  sent-lease-seconds: ${ROCKETMQ_OUTBOX_SENT_LEASE_SECONDS:300}
+  retry-interval-seconds: ${ROCKETMQ_OUTBOX_RETRY_INTERVAL_SECONDS:5}
+  outbox-batch-size: ${ROCKETMQ_OUTBOX_BATCH_SIZE:100}

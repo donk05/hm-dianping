@@ -1,0 +1,57 @@
+package com.hmdp.config;
+
+import com.hmdp.mq.SeckillOrderConsumer;
+import org.apache.rocketmq.client.consumer.DefaultMQPushConsumer;
+import org.apache.rocketmq.client.consumer.listener.MessageListenerConcurrently;
+import org.apache.rocketmq.client.exception.MQClientException;
+import org.apache.rocketmq.client.producer.DefaultMQProducer;
+import org.apache.rocketmq.common.consumer.ConsumeFromWhere;
+import org.springframework.boot.context.properties.EnableConfigurationProperties;
+import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Configuration;
+import org.springframework.scheduling.annotation.EnableScheduling;
+
+@Configuration
+@EnableScheduling
+@EnableConfigurationProperties(RocketMQProperties.class)
+public class RocketMQConfig {
+
+    @Bean(initMethod = "start", destroyMethod = "shutdown")
+    public DefaultMQProducer rocketMqProducer(RocketMQProperties properties) {
+        DefaultMQProducer producer = new DefaultMQProducer(
+                properties.getProducerGroup()
+        );
+        producer.setNamesrvAddr(properties.getNameServer());
+        producer.setSendMsgTimeout(properties.getSendTimeout());
+        producer.setRetryTimesWhenSendFailed(
+                properties.getRetryTimesWhenSendFailed()
+        );
+        producer.setRetryAnotherBrokerWhenNotStoreOK(true);
+        return producer;
+    }
+
+    @Bean(initMethod = "start", destroyMethod = "shutdown")
+    public DefaultMQPushConsumer rocketMqConsumer(
+            RocketMQProperties properties,
+            SeckillOrderConsumer listener
+    ) throws MQClientException {
+        DefaultMQPushConsumer consumer = new DefaultMQPushConsumer(
+                properties.getConsumerGroup()
+        );
+        consumer.setNamesrvAddr(properties.getNameServer());
+        consumer.setConsumeThreadMin(properties.getConsumerThreadMin());
+        consumer.setConsumeThreadMax(properties.getConsumerThreadMax());
+        consumer.setMaxReconsumeTimes(properties.getMaxReconsumeTimes());
+        consumer.setConsumeMessageBatchMaxSize(1);
+        consumer.setConsumeFromWhere(
+                // 新 Consumer Group 首次启动不能跳过已经写入 Topic 的订单消息；
+                // 已存在 Group 仍会从 RocketMQ 保存的消费位点继续消费。
+                ConsumeFromWhere.CONSUME_FROM_MIN_OFFSET
+        );
+        consumer.subscribe(properties.getTopic(), properties.getTag());
+        consumer.registerMessageListener(
+                (MessageListenerConcurrently) listener
+        );
+        return consumer;
+    }
+}

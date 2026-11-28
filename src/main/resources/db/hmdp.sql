@@ -1274,11 +1274,31 @@ CREATE TABLE `tb_voucher_order`  (
   `use_time` timestamp NULL DEFAULT NULL COMMENT '核销时间',
   `refund_time` timestamp NULL DEFAULT NULL COMMENT '退款时间',
   `update_time` timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP COMMENT '更新时间',
-  PRIMARY KEY (`id`) USING BTREE
+  PRIMARY KEY (`id`) USING BTREE,
+  UNIQUE KEY `uk_voucher_order_user_voucher` (`user_id`, `voucher_id`)
 ) ENGINE = InnoDB CHARACTER SET = utf8mb4 COLLATE = utf8mb4_general_ci ROW_FORMAT = Compact;
 
 -- ----------------------------
 -- Records of tb_voucher_order
 -- ----------------------------
+
+-- ----------------------------
+-- Table structure for tb_seckill_order_outbox
+-- ----------------------------
+CREATE TABLE IF NOT EXISTS `tb_seckill_order_outbox` (
+  `id` bigint(20) UNSIGNED NOT NULL AUTO_INCREMENT COMMENT '主键',
+  `order_id` bigint(20) NOT NULL COMMENT '秒杀订单业务 ID，也是 MQ Key',
+  `user_id` bigint(20) UNSIGNED NOT NULL COMMENT '用户 ID',
+  `voucher_id` bigint(20) UNSIGNED NOT NULL COMMENT '优惠券 ID',
+  `status` tinyint(2) NOT NULL DEFAULT 0 COMMENT '0创建 1预占 2发送中 3已发送 4完成 5拒绝 6已补偿 7死信 8补偿中',
+  `retry_count` int(11) NOT NULL DEFAULT 0 COMMENT '发送/恢复重试次数',
+  `next_retry_time` datetime NULL DEFAULT NULL COMMENT '下次处理时间',
+  `last_error` varchar(1000) NULL DEFAULT NULL COMMENT '最近一次错误',
+  `created_at` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
+  `updated_at` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP COMMENT '更新时间',
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uk_seckill_outbox_order_id` (`order_id`),
+  KEY `idx_seckill_outbox_status_retry` (`status`, `next_retry_time`)
+) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4;
 
 SET FOREIGN_KEY_CHECKS = 1;

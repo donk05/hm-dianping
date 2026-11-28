@@ -92,6 +92,13 @@
             <artifactId>redisson</artifactId>
             <version>3.13.6</version>
         </dependency>
+
+        <!-- RocketMQ 5.x Remoting Java SDK; no Proxy component required. -->
+        <dependency>
+            <groupId>org.apache.rocketmq</groupId>
+            <artifactId>rocketmq-client</artifactId>
+            <version>5.5.1</version>
+        </dependency>
     </dependencies>
 
     <build>
