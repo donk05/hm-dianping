@@ -22,3 +22,15 @@ Thumbs.db
 
 docs/
 AGENTS.md
+
+# Nginx 运行时、二进制与自带模板文件（仅保留 conf/nginx.conf 与前端源码 html/hmdp/）
+nginx-1.18.0-hmdp/*.exe
+nginx-1.18.0-hmdp/**/*.pid
+nginx-1.18.0-hmdp/logs/
+nginx-1.18.0-hmdp/temp/
+nginx-1.18.0-hmdp/docs/
+nginx-1.18.0-hmdp/contrib/
+nginx-1.18.0-hmdp/conf/*
+!nginx-1.18.0-hmdp/conf/nginx.conf
+nginx-1.18.0-hmdp/html/*
+!nginx-1.18.0-hmdp/html/hmdp/
