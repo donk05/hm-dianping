@@ -36,7 +36,7 @@ public class RefreshTokenInterceptor implements HandlerInterceptor {
             return true;
         }
         //把查询到的hash数据转换为USerDTO
-        UserDTO userDTO = BeanUtil.fillBeanWithMap(userMap, new UserDTO(), false);
+        UserDTO userDTO = BeanUtil.fillBeanWithMap(userMap, new UserDTO(), false);//false：自动类型转换，防止id失效（String->Long）
 
         //存在，保存用户信息到threadlocal
         //BeanUtils.copyProperties(user,userDTO);

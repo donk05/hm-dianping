@@ -1,5 +1,7 @@
 # Maven 编译输出
 target/
+.m2repo/
+phase2-rocketmq-store/
 !.mvn/wrapper/maven-wrapper.jar
 !**/src/main/**/target/
 !**/src/test/**/target/
@@ -17,3 +19,6 @@ out/
 # 系统文件
 .DS_Store
 Thumbs.db
+
+docs/
+AGENTS.md

@@ -16,7 +16,9 @@ public interface IShopService extends IService<Shop> {
 
     Result queryById(Long id);
 
-    Result updata(Shop shop);
+    Result saveShop(Shop shop);
+
+    Result update(Shop shop);
 
     Result queryShopByType(Integer typeId, Integer current, Double x, Double y);
 

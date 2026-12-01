@@ -16,4 +16,12 @@ public interface IShopTypeService extends IService<ShopType> {
 
     Result queryList();
 
+    Result saveShopType(ShopType shopType);
+
+    Result updateShopType(ShopType shopType);
+
+    Result deleteShopType(Long id);
+
+    void evictShopTypeCache();
+
 }

@@ -57,13 +57,13 @@ class HmDianPingApplicationTests {
     @Test
     void testSave() throws InterruptedException {
         Shop shop = shopService.getById(1L);
-        cacheClient.setWIthLogicalExpire(RedisConstants.CACHE_SHOP_KEY+1L,shop,10L, TimeUnit.SECONDS);
+        cacheClient.setWithLogicalExpire(RedisConstants.CACHE_SHOP_KEY+1L,shop,10L, TimeUnit.SECONDS);
     }
     @Test
     void initShopToRedis() {
         List<Shop> shops = shopService.list();
         for (Shop shop : shops) {
-            cacheClient.setWIthLogicalExpire(
+            cacheClient.setWithLogicalExpire(
                     RedisConstants.CACHE_SHOP_KEY + shop.getId(),
                     shop,
                     30L,

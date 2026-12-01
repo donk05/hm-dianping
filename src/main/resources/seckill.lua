@@ -1,38 +1,38 @@
--- 1.参数列表
---1.1优惠券id
-local voucherId =ARGV[1]
---1.2用户id
-local userId =ARGV[2]
---1.3订单id
-local orderId =ARGV[3]
+-- 1. 参数：优惠券 ID、用户 ID、订单 ID、预占创建时间
+local voucherId = ARGV[1]
+local userId = ARGV[2]
+local orderId = ARGV[3]
+local createdAt = ARGV[4]
 
---2.数据key
---2.1库存key
-local stockKey='seckill:stock:' .. voucherId
---2.2订单key
-local orderkey='seckill:order:' .. voucherId
+-- 2. Redis Key
+local stockKey = 'seckill:stock:' .. voucherId
+local orderKey = 'seckill:order:' .. voucherId
+local reservationKey = 'seckill:reservation:' .. orderId
 
---3脚本业务
---3.1判断暖库存是否充足
-if(tonumber(redis.call('get',stockKey))<=0) then
+-- 3. 资格校验
+local stock = redis.call('get', stockKey)
+if (stock == false or tonumber(stock) == nil or tonumber(stock) <= 0) then
     return 1
 end
---3.2判断用户是否下单
-if(redis.call('sismember',orderkey,userId)==1) then
+
+if (redis.call('sismember', orderKey, userId) == 1) then
     return 2
 end
 
---3，3扣库存
-redis.call('incrby',stockKey,-1)
+-- 防止同一个订单号重复预占
+if (redis.call('exists', reservationKey) == 1) then
+    return 3
+end
 
---3.4下单，保存用户
-redis.call('sadd',orderkey,userId)
---3.5,发送消息到队列中，XDD stream.orders  * k1 v1
-redis.call('xadd','stream.orders','*','userId',userId,'voucherId',voucherId,'id',orderId)
+-- 4. 原子预扣库存、记录用户资格和订单预占信息
+redis.call('incrby', stockKey, -1)
+redis.call('sadd', orderKey, userId)
+redis.call('hset', reservationKey,
+        'orderId', orderId,
+        'userId', userId,
+        'voucherId', voucherId,
+        'status', 'RESERVED',
+        'createdAt', createdAt)
 
-
+-- 当前脚本不再写 Redis Stream；消息由 Java Producer 发送到 RocketMQ。
 return 0
-
-
-
-
