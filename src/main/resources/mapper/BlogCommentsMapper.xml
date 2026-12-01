@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.hmdp.mapper.BlogCommentsMapper">
+
+    <select id="selectReplyCountsByParentIds" resultType="com.hmdp.dto.CommentReplyCountDTO">
+        SELECT
+            parent_id AS parentId,
+            COUNT(*) AS replyCount
+        FROM tb_blog_comments
+        WHERE parent_id IN
+        <foreach collection="parentIds" item="pid" open="(" separator="," close=")">
+            #{pid}
+        </foreach>
+        AND (status IS NULL OR status = 0)
+        GROUP BY parent_id
+    </select>
+
+    <select id="selectPreviewRepliesByParentIds" resultType="com.hmdp.entity.BlogComments">
+        <foreach collection="parentIds" item="pid" separator=" UNION ALL ">
+            (
+                SELECT
+                    id, user_id, blog_id, parent_id, answer_id, content,
+                    liked, status, create_time, update_time
+                FROM tb_blog_comments
+                WHERE parent_id = #{pid}
+                  AND (status IS NULL OR status = 0)
+                ORDER BY id ASC
+                LIMIT #{limit}
+            )
+        </foreach>
+    </select>
+</mapper>

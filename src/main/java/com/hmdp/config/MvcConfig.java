@@ -20,6 +20,7 @@ public class MvcConfig implements WebMvcConfigurer {
                 .excludePathPatterns(
                     "/user/login","/user/code",
                         "/blog/hot",
+                        "/blog-comments/of/**",
                         "/shop/**",
                         "/shop-type/**",
                         "/upload/**",

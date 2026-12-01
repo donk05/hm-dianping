@@ -1,6 +1,7 @@
 package com.hmdp.entity;
 
 import com.baomidou.mybatisplus.annotation.IdType;
+import com.baomidou.mybatisplus.annotation.TableField;
 import com.baomidou.mybatisplus.annotation.TableId;
 import com.baomidou.mybatisplus.annotation.TableName;
 import lombok.Data;
@@ -9,6 +10,7 @@ import lombok.experimental.Accessors;
 
 import java.io.Serializable;
 import java.time.LocalDateTime;
+import java.util.List;
 
 /**
  * <p>
@@ -62,10 +64,14 @@ public class BlogComments implements Serializable {
      */
     private Integer liked;
 
+    public static final int STATUS_NORMAL = 0;
+    public static final int STATUS_REPORTED = 1;
+    public static final int STATUS_HIDDEN = 2;
+
     /**
      * 状态，0：正常，1：被举报，2：禁止查看
      */
-    private Boolean status;
+    private Integer status;
 
     /**
      * 创建时间
@@ -77,5 +83,46 @@ public class BlogComments implements Serializable {
      */
     private LocalDateTime updateTime;
 
+    /**
+     * 评论发布者昵称
+     */
+    @TableField(exist = false)
+    private String nickName;
+
+    /**
+     * 评论发布者头像
+     */
+    @TableField(exist = false)
+    private String icon;
+
+    /**
+     * 被回复用户id
+     */
+    @TableField(exist = false)
+    private Long replyToUserId;
+
+    /**
+     * 被回复用户昵称
+     */
+    @TableField(exist = false)
+    private String replyToNickName;
+
+    /**
+     * 当前用户是否已点赞
+     */
+    @TableField(exist = false)
+    private Boolean isLike;
+
+    /**
+     * 一级评论下的有效子评论总数
+     */
+    @TableField(exist = false)
+    private Long replyCount;
+
+    /**
+     * 一级评论默认预取的子评论列表
+     */
+    @TableField(exist = false)
+    private List<BlogComments> replies;
 
 }
