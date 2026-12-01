@@ -16,17 +16,19 @@ public class MvcConfig implements WebMvcConfigurer {
 
     @Override
     public void addInterceptors(InterceptorRegistry registry) {
+        // 仅无条件放行认证入口、幂等登出与公开查询接口；
+        // /shop/**、/shop-type/**、/voucher/** 由 LoginInterceptor 按 GET 只读放行，写方法强制鉴权；
+        // /upload/** 与 /voucher-order/** 全部要求登录态。
         registry.addInterceptor(new LoginInterceptor())
                 .excludePathPatterns(
-                    "/user/login","/user/code",
+                        "/user/login",
+                        "/user/code",
+                        "/user/logout",
                         "/blog/hot",
-                        "/blog-comments/of/**",
-                        "/shop/**",
-                        "/shop-type/**",
-                        "/upload/**",
-                        "/voucher/**"
-
+                        "/blog-comments/of/**"
                 ).order(1);
-         registry.addInterceptor(new RefreshTokenInterceptor(stringRedisTemplate)).addPathPatterns("/**").order(0);
+        registry.addInterceptor(new RefreshTokenInterceptor(stringRedisTemplate))
+                .addPathPatterns("/**")
+                .order(0);
     }
 }

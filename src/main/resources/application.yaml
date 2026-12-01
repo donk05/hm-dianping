@@ -20,6 +20,13 @@ spring:
         time-between-eviction-runs: 10s
   jackson:
     default-property-inclusion: non_null # JSON处理时忽略非空字段
+  servlet:
+    multipart:
+      max-file-size: 5MB
+      max-request-size: 10MB
+hmdp:
+  upload:
+    image-dir: ${HMDP_UPLOAD_IMAGE_DIR:}
 mybatis-plus:
   type-aliases-package: com.hmdp.entity # 别名扫描包
 logging:
