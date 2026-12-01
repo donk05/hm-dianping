@@ -7,9 +7,12 @@ public class RedisConstants {
     public static final Long LOGIN_USER_TTL = 30L;
 
     public static final Long CACHE_NULL_TTL = 2L;
+    public static final Long CACHE_NULL_JITTER_MAX_SECONDS = 60L;
 
     public static final Long CACHE_SHOP_TTL = 30L;
+    public static final Long CACHE_TTL_JITTER_MAX_SECONDS = 300L;
     public static final String CACHE_SHOP_KEY = "cache:shop:";
+    public static final String BLOOM_SHOP_KEY = "bloom:shop:id";
 
     public static final String LOCK_SHOP_KEY = "lock:shop:";
     public static final Long LOCK_SHOP_TTL = 10L;
@@ -22,5 +25,7 @@ public class RedisConstants {
     public static final String SHOP_GEO_KEY = "shop:geo:";
     public static final String USER_SIGN_KEY = "sign:";
 
-    public static final String CACH_SHOP_TYPE_KEY="cachetype:shop:";
+    public static final String CACHE_SHOP_TYPE_KEY = "cache:shop:type";
+    public static final Long CACHE_SHOP_TYPE_TTL = 30L;
+    public static final String LOCK_SHOP_TYPE_KEY = "lock:shop:type";
 }
