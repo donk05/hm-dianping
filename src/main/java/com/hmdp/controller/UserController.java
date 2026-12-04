@@ -4,6 +4,7 @@ package com.hmdp.controller;
 import cn.hutool.core.bean.BeanUtil;
 import com.hmdp.dto.LoginFormDTO;
 import com.hmdp.dto.PasswordFormDTO;
+import com.hmdp.dto.PublicUserInfoDTO;
 import com.hmdp.dto.Result;
 import com.hmdp.dto.UserDTO;
 import com.hmdp.entity.User;
@@ -90,9 +91,21 @@ public class UserController {
         if (info == null) {
             return Result.ok();
         }
-        info.setCreateTime(null);
-        info.setUpdateTime(null);
-        return Result.ok(info);
+        UserDTO currentUser = UserHolder.getUser();
+        if (currentUser != null && userId != null && userId.equals(currentUser.getId())) {
+            info.setCreateTime(null);
+            info.setUpdateTime(null);
+            return Result.ok(info);
+        }
+        PublicUserInfoDTO publicInfo = new PublicUserInfoDTO(
+                info.getUserId(),
+                info.getCity(),
+                info.getIntroduce(),
+                info.getFans(),
+                info.getFollowee(),
+                info.getGender()
+        );
+        return Result.ok(publicInfo);
     }
 
     @GetMapping("/{id}")

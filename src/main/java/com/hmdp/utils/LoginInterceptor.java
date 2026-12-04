@@ -13,12 +13,29 @@ import java.util.List;
 public class LoginInterceptor implements HandlerInterceptor {
 
     private static final List<String> PUBLIC_GET_PATTERNS = Collections.unmodifiableList(Arrays.asList(
+            "/home",
+            "/system/now",
+            "/banner",
+            "/banner/**",
+            "/search",
+            "/search/**",
             "/shop",
             "/shop/**",
             "/shop-type",
             "/shop-type/**",
             "/voucher",
-            "/voucher/**"
+            "/voucher/**",
+            "/blog/hot",
+            "/blog/{id:[0-9]+}",
+            "/blog/likes/{id:[0-9]+}",
+            "/blog/of/user",
+            "/blog/of/shop",
+            "/blog-comments/of/**",
+            "/user/{id:[0-9]+}",
+            "/user/info/{id:[0-9]+}",
+            "/follow/or/not/{id:[0-9]+}",
+            "/follow/fans/{id:[0-9]+}",
+            "/follow/followees/{id:[0-9]+}"
     ));
 
     private final AntPathMatcher pathMatcher = new AntPathMatcher();

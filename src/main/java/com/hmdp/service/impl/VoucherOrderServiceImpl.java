@@ -111,7 +111,7 @@ public class VoucherOrderServiceImpl
             // 不吞掉状态：Outbox 仍然保留，定时恢复会再次尝试。
         }
 
-        // 返回订单号表示请求已被可靠接收，最终订单由 MQ 异步创建。
-        return Result.ok(orderId);
+        // 返回字符串形式订单号防止前端 JS Number 精度丢失，最终订单由 MQ 异步创建。
+        return Result.ok(String.valueOf(orderId));
     }
 }

@@ -4,10 +4,28 @@
 
     <select id="queryVoucherOfShop" resultType="com.hmdp.entity.Voucher" parameterType="java.lang.Long">
         SELECT
-            v.`id`, v.`shop_id`, v.`title`, v.`sub_title`, v.`rules`, v.`pay_value`,
-            v.`actual_value`, v.`type`, sv.`stock` , sv.begin_time , sv.end_time
+            v.`id`, v.`shop_id`, v.`title`, v.`sub_title`, v.`cover`, v.`tag`, v.`rules`,
+            v.`pay_value`, v.`actual_value`, v.`type`, v.`status`,
+            sv.`stock`, sv.`init_stock`, sv.`begin_time`, sv.`end_time`,
+            s.`name` AS `shop_name`, s.`area` AS `shop_area`
         FROM tb_voucher v
-        LEFT JOIN  tb_seckill_voucher sv ON v.id = sv.voucher_id
+        LEFT JOIN tb_seckill_voucher sv ON v.id = sv.voucher_id
+        LEFT JOIN tb_shop s ON v.shop_id = s.id
         WHERE v.shop_id = #{shopId} AND v.status = 1
+        ORDER BY v.type DESC, v.id ASC
+    </select>
+
+    <select id="queryDropVouchers" resultType="com.hmdp.entity.Voucher">
+        SELECT
+            v.`id`, v.`shop_id`, v.`title`, v.`sub_title`, v.`cover`, v.`tag`, v.`rules`,
+            v.`pay_value`, v.`actual_value`, v.`type`, v.`status`,
+            sv.`stock`, sv.`init_stock`, sv.`begin_time`, sv.`end_time`,
+            s.`name` AS `shop_name`, s.`area` AS `shop_area`
+        FROM tb_voucher v
+        LEFT JOIN tb_seckill_voucher sv ON v.id = sv.voucher_id
+        LEFT JOIN tb_shop s ON v.shop_id = s.id
+        WHERE v.status = 1
+        ORDER BY v.type DESC, sv.begin_time ASC, v.id ASC
+        LIMIT #{limit}
     </select>
 </mapper>

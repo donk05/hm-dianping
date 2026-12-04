@@ -30,6 +30,21 @@ class LoginInterceptorTest {
         assertAllowed("GET", "/shop/of/name");
         assertAllowed("GET", "/shop-type/list");
         assertAllowed("GET", "/voucher/list/1");
+        assertAllowed("GET", "/voucher/drops");
+        assertAllowed("GET", "/home");
+        assertAllowed("GET", "/system/now");
+        assertAllowed("GET", "/banner/list");
+        assertAllowed("GET", "/search");
+        assertAllowed("GET", "/blog/15");
+        assertAllowed("GET", "/blog/likes/15");
+        assertAllowed("GET", "/blog/of/user");
+        assertAllowed("GET", "/blog/of/shop");
+        assertAllowed("GET", "/blog-comments/of/blog");
+        assertAllowed("GET", "/user/15");
+        assertAllowed("GET", "/user/info/15");
+        assertAllowed("GET", "/follow/or/not/15");
+        assertAllowed("GET", "/follow/fans/15");
+        assertAllowed("GET", "/follow/followees/15");
     }
 
     @Test
@@ -40,10 +55,13 @@ class LoginInterceptorTest {
         assertUnauthorized("POST", "/voucher");
         assertUnauthorized("POST", "/voucher/seckill");
         assertUnauthorized("PUT", "/shop-type/list");
+        assertUnauthorized("POST", "/blog");
+        assertUnauthorized("PUT", "/blog/like/15");
+        assertUnauthorized("PUT", "/follow/15/true");
     }
 
     @Test
-    void preHandle_shouldRejectUnauthenticatedUploadAndVoucherOrderRequests() throws Exception {
+    void preHandle_shouldRejectUnauthenticatedUploadVoucherOrderAndPrivateUserEndpoints() throws Exception {
         assertUnauthorized("POST", "/upload/blog");
         assertUnauthorized("GET", "/upload/blog/delete");
         assertUnauthorized("POST", "/voucher-order/seckill/1");
@@ -51,6 +69,10 @@ class LoginInterceptorTest {
         assertUnauthorized("PUT", "/user/password");
         assertUnauthorized("POST", "/user/code/me");
         assertUnauthorized("GET", "/user/sign/status");
+        // 验证 {id:[0-9]+} 正则约束不会误放行单段私有路径 /user/me 及双段私有路径 /blog/of/me、/blog/of/follow
+        assertUnauthorized("GET", "/user/me");
+        assertUnauthorized("GET", "/blog/of/me");
+        assertUnauthorized("GET", "/blog/of/follow");
     }
 
     @Test
@@ -65,6 +87,8 @@ class LoginInterceptorTest {
         assertAllowed("GET", "/upload/blog/delete");
         assertAllowed("POST", "/voucher-order/seckill/1");
         assertAllowed("PUT", "/user/password");
+        assertAllowed("GET", "/user/me");
+        assertAllowed("GET", "/blog/of/me");
     }
 
     private void assertAllowed(String method, String uri) throws Exception {

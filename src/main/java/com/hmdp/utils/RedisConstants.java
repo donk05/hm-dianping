@@ -23,7 +23,10 @@ public class RedisConstants {
     public static final String SECKILL_STOCK_KEY = "seckill:stock:";
     public static final String SECKILL_ORDER_KEY = "seckill:order:";
     public static final String SECKILL_RESERVATION_KEY = "seckill:reservation:";
+    public static final String SECKILL_META_KEY = "seckill:meta:";
+
     public static final String BLOG_LIKED_KEY = "blog:liked:";
+    public static final String BLOG_HOT_KEY = "blog:hot";
     public static final String LOCK_BLOG_LIKE_KEY = "lock:blog:like:";
     public static final String COMMENT_LIKED_KEY = "comment:liked:";
     public static final String LOCK_COMMENT_LIKE_KEY = "lock:comment:like:";
@@ -37,4 +40,9 @@ public class RedisConstants {
     public static final String CACHE_SHOP_TYPE_KEY = "cache:shop:type";
     public static final Long CACHE_SHOP_TYPE_TTL = 30L;
     public static final String LOCK_SHOP_TYPE_KEY = "lock:shop:type";
+
+    public static final String CACHE_HOME_KEY = "cache:home:";
+    public static final String LOCK_HOME_KEY = "lock:home:";
+    public static final Long CACHE_HOME_TTL = 10L;
+    public static final String UV_SITE_KEY = "uv:site:";
 }

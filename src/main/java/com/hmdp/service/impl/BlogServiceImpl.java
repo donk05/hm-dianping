@@ -11,10 +11,12 @@ import com.hmdp.dto.ScrollResult;
 import com.hmdp.dto.UserDTO;
 import com.hmdp.entity.Blog;
 import com.hmdp.entity.Follow;
+import com.hmdp.entity.Shop;
 import com.hmdp.entity.User;
 import com.hmdp.mapper.BlogMapper;
 import com.hmdp.service.IBlogService;
 import com.hmdp.service.IFollowService;
+import com.hmdp.service.IShopService;
 import com.hmdp.service.IUserService;
 import com.hmdp.utils.RedisConstants;
 import com.hmdp.utils.SystemConstants;
@@ -67,6 +69,8 @@ public class BlogServiceImpl extends ServiceImpl<BlogMapper, Blog> implements IB
     @Resource
     private IFollowService followService;
     @Resource
+    private IShopService shopService;
+    @Resource
     private RedissonClient redissonClient;
 
     @Override
@@ -81,6 +85,25 @@ public class BlogServiceImpl extends ServiceImpl<BlogMapper, Blog> implements IB
                 : page.getRecords();
         enrichBlogs(records);
         return Result.ok(records);
+    }
+
+    @Override
+    public Result queryBlogOfShop(Long shopId, Integer current) {
+        if (shopId == null) {
+            return Result.fail("商铺id不能为空");
+        }
+        int safeCurrent = normalizeCurrent(current);
+        QueryWrapper<Blog> wrapper = new QueryWrapper<Blog>()
+                .eq("shop_id", shopId)
+                .orderByDesc("liked")
+                .orderByDesc("id");
+        Page<Blog> page = page(new Page<>(safeCurrent, SystemConstants.MAX_PAGE_SIZE), wrapper);
+        List<Blog> records = page == null || page.getRecords() == null
+                ? Collections.emptyList()
+                : page.getRecords();
+        enrichBlogs(records);
+        long total = page == null ? 0L : page.getTotal();
+        return Result.ok(records, total);
     }
 
     @Override
@@ -345,14 +368,23 @@ public class BlogServiceImpl extends ServiceImpl<BlogMapper, Blog> implements IB
         return Result.ok(scrollResult);
     }
 
+    @Override
+    public void enrichBlogList(List<Blog> blogs) {
+        enrichBlogs(blogs);
+    }
+
     private void enrichBlogs(List<Blog> blogs) {
         if (blogs == null || blogs.isEmpty()) {
             return;
         }
         Set<Long> userIds = new LinkedHashSet<>();
+        Set<Long> shopIds = new LinkedHashSet<>();
         for (Blog blog : blogs) {
             if (blog != null && blog.getUserId() != null) {
                 userIds.add(blog.getUserId());
+            }
+            if (blog != null && blog.getShopId() != null) {
+                shopIds.add(blog.getShopId());
             }
         }
         Map<Long, User> userMap = Collections.emptyMap();
@@ -365,6 +397,20 @@ public class BlogServiceImpl extends ServiceImpl<BlogMapper, Blog> implements IB
                         .collect(Collectors.toMap(User::getId, Function.identity(), (a, b) -> a));
             }
         }
+        Map<Long, Shop> shopMap = Collections.emptyMap();
+        if (shopService != null && !shopIds.isEmpty()) {
+            try {
+                List<Shop> shops = shopService.listByIds(shopIds);
+                if (shops != null && !shops.isEmpty()) {
+                    shopMap = shops.stream()
+                            .filter(Objects::nonNull)
+                            .filter(s -> s.getId() != null)
+                            .collect(Collectors.toMap(Shop::getId, Function.identity(), (a, b) -> a));
+                }
+            } catch (Exception e) {
+                log.warn("批量查询笔记关联店铺摘要失败, shopIds={}", shopIds, e);
+            }
+        }
 
         List<Blog> validBlogs = new ArrayList<>(blogs.size());
         for (Blog blog : blogs) {
@@ -375,6 +421,11 @@ public class BlogServiceImpl extends ServiceImpl<BlogMapper, Blog> implements IB
             if (author != null) {
                 blog.setName(author.getNickName());
                 blog.setIcon(author.getIcon());
+            }
+            Shop relatedShop = blog.getShopId() == null ? null : shopMap.get(blog.getShopId());
+            if (relatedShop != null) {
+                blog.setShopName(relatedShop.getName());
+                blog.setShopArea(relatedShop.getArea());
             }
             if (blog.getId() != null) {
                 validBlogs.add(blog);

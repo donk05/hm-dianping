@@ -1,0 +1,96 @@
+@import 'tailwindcss';
+
+@custom-variant dark (&:where(.dark, .dark *));
+
+/* ============================================================================
+ * 「城隅 · CORNER」双模式语义化设计令牌 (Light: 暖纸杂志感 / Dark: 微醺夜览感)
+ * ============================================================================ */
+:root {
+  --bg-paper: #f7f4ee;
+  --bg-surface: #ffffff;
+  --bg-muted: #efece6;
+  --border-subtle: #e5e0d7;
+  --text-ink: #1c1b19;
+  --text-stone: #78736a;
+  --accent-terracotta: #c84b31;
+  --accent-moss: #3d5a45;
+  --accent-amber: #b08968;
+}
+
+.dark {
+  --bg-paper: #121211;
+  --bg-surface: #1c1b19;
+  --bg-muted: #262522;
+  --border-subtle: #312f2b;
+  --text-ink: #f5f3ee;
+  --text-stone: #9e988e;
+  --accent-terracotta: #e06348;
+  --accent-moss: #659173;
+  --accent-amber: #d4a373;
+}
+
+@theme inline {
+  --color-paper: var(--bg-paper);
+  --color-surface: var(--bg-surface);
+  --color-muted: var(--bg-muted);
+  --color-subtle: var(--border-subtle);
+  --color-ink: var(--text-ink);
+  --color-stone: var(--text-stone);
+  --color-terracotta: var(--accent-terracotta);
+  --color-moss: var(--accent-moss);
+  --color-amber: var(--accent-amber);
+
+  --font-serif: 'Noto Serif SC', 'Songti SC', 'STSong', Georgia, 'Times New Roman', serif;
+  --font-sans: 'Inter', 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei UI', system-ui, sans-serif;
+  --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+}
+
+@layer base {
+  html {
+    font-family: var(--font-sans);
+    background-color: var(--bg-paper);
+    color: var(--text-ink);
+    scroll-behavior: smooth;
+  }
+
+  /* 等宽数字工具：倒计时、金额、评分、库存跳动零抖动 */
+  .tabular-nums {
+    font-variant-numeric: tabular-nums;
+  }
+
+  /* 细窄克制滚动条 */
+  ::-webkit-scrollbar {
+    width: 6px;
+    height: 6px;
+  }
+  ::-webkit-scrollbar-track {
+    background: transparent;
+  }
+  ::-webkit-scrollbar-thumb {
+    background: color-mix(in srgb, var(--text-stone) 32%, transparent);
+    border-radius: 9999px;
+  }
+  ::-webkit-scrollbar-thumb:hover {
+    background: color-mix(in srgb, var(--text-stone) 55%, transparent);
+  }
+}
+
+/* 隐藏横向胶片条滚动条 */
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}

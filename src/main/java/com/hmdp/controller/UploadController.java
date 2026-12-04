@@ -108,7 +108,7 @@ public class UploadController {
         return Result.ok();
     }
 
-    Path getImageUploadDir() {
+    public Path getImageUploadDir() {
         return imageUploadDir;
     }
 
