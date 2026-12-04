@@ -64,6 +64,16 @@ public class Voucher implements Serializable {
     @TableField(exist = false)
     private String shopArea;
 
+    @TableField(exist = false)
+    private Boolean claimed;
+
+    @TableField(exist = false)
+    @JsonSerialize(using = ToStringSerializer.class)
+    private Long userOrderId;
+
+    @TableField(exist = false)
+    private Integer userOrderStatus;
+
     private LocalDateTime createTime;
 
     private LocalDateTime updateTime;

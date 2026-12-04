@@ -14,6 +14,7 @@ const buttonVariants = cva(
         subtle: 'bg-muted text-ink hover:bg-subtle/70',
         ghost: 'text-ink hover:bg-muted/80',
         moss: 'bg-moss text-white shadow-sm hover:opacity-92',
+        amber: 'bg-amber text-white shadow-sm hover:opacity-92',
       },
       size: {
         sm: 'h-8 px-3.5 text-xs',

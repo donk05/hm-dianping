@@ -1,5 +1,6 @@
 package com.hmdp.config;
 
+import com.hmdp.mq.OrderTimeoutConsumer;
 import com.hmdp.mq.SeckillOrderConsumer;
 import org.apache.rocketmq.client.consumer.DefaultMQPushConsumer;
 import org.apache.rocketmq.client.consumer.listener.MessageListenerConcurrently;
@@ -52,6 +53,31 @@ public class RocketMQConfig {
         consumer.registerMessageListener(
                 (MessageListenerConcurrently) listener
         );
+        return consumer;
+    }
+
+    @Bean(initMethod = "start", destroyMethod = "shutdown")
+    public DefaultMQPushConsumer orderTimeoutMqConsumer(
+            RocketMQProperties properties,
+            OrderTimeoutConsumer listener
+    ) throws MQClientException {
+        DefaultMQPushConsumer consumer = new DefaultMQPushConsumer(
+                properties.getTimeoutConsumerGroup()
+        );
+        consumer.setNamesrvAddr(properties.getNameServer());
+        consumer.setConsumeThreadMin(2);
+        consumer.setConsumeThreadMax(4);
+        consumer.setMaxReconsumeTimes(properties.getMaxReconsumeTimes());
+        consumer.setConsumeMessageBatchMaxSize(1);
+        consumer.setConsumeFromWhere(ConsumeFromWhere.CONSUME_FROM_MIN_OFFSET);
+        String topic = properties.getTimeoutTopic() != null
+                ? properties.getTimeoutTopic()
+                : properties.getTopic();
+        String tag = properties.getTimeoutTag() != null
+                ? properties.getTimeoutTag()
+                : "ORDER_TIMEOUT_CLOSE";
+        consumer.subscribe(topic, tag);
+        consumer.registerMessageListener((MessageListenerConcurrently) listener);
         return consumer;
     }
 }

@@ -24,6 +24,10 @@ public class RedisConstants {
     public static final String SECKILL_ORDER_KEY = "seckill:order:";
     public static final String SECKILL_RESERVATION_KEY = "seckill:reservation:";
     public static final String SECKILL_META_KEY = "seckill:meta:";
+    public static final String SECKILL_GLOBAL_RATE_KEY = "rate:seckill:global";
+    public static final String SECKILL_USER_RATE_KEY = "rate:seckill:user:";
+    public static final String SECKILL_ORDER_ROLLBACK_KEY = "seckill:order:rollback:";
+    public static final String LOCK_ORDER_KEY = "lock:order:";
 
     public static final String BLOG_LIKED_KEY = "blog:liked:";
     public static final String BLOG_HOT_KEY = "blog:hot";

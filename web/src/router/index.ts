@@ -43,6 +43,11 @@ export const router = createRouter({
       component: () => import('@/pages/ProfilePage.vue'),
     },
     {
+      path: '/me/orders',
+      name: 'my-orders',
+      component: () => import('@/pages/MyOrdersPage.vue'),
+    },
+    {
       path: '/user/:id',
       name: 'user-profile',
       component: () => import('@/pages/ProfilePage.vue'),

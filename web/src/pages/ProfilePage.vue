@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
-import { useRoute } from 'vue-router'
-import { CalendarCheck2, LogOut, MapPin, Users } from 'lucide-vue-next'
+import { useRoute, useRouter } from 'vue-router'
+import { CalendarCheck2, LogOut, MapPin, Sparkles, Ticket, Users } from 'lucide-vue-next'
 import { toast } from 'vue-sonner'
 import { useQuery, useQueryClient } from '@tanstack/vue-query'
 import { userApi } from '@/api/modules/user'
@@ -18,6 +18,7 @@ import UiCard from '@/components/ui/UiCard.vue'
 import UiEmptyState from '@/components/ui/UiEmptyState.vue'
 
 const route = useRoute()
+const router = useRouter()
 const queryClient = useQueryClient()
 const authStore = useAuthStore()
 const uiStore = useUiStore()
@@ -159,12 +160,19 @@ async function handleToggleLike(blog: Blog) {
                 {{ profileInfo?.introduce || '热爱探索城市角落的独立咖啡与风味小馆。' }}
               </p>
 
-              <div class="mt-3 flex items-center gap-5 text-xs text-stone tabular-nums">
+              <div class="mt-3 flex flex-wrap items-center gap-5 text-xs text-stone tabular-nums">
                 <span>
                   粉丝 <strong class="text-sm text-ink">{{ profileInfo?.fans ?? 0 }}</strong>
                 </span>
                 <span>
                   关注 <strong class="text-sm text-ink">{{ profileInfo?.followee ?? 0 }}</strong>
+                </span>
+                <span v-if="isSelfProfile && profileInfo && 'credits' in profileInfo">
+                  漫游积分
+                  <strong class="inline-flex items-center gap-0.5 text-sm text-amber">
+                    <Sparkles class="h-3 w-3" />
+                    {{ (profileInfo as any).credits ?? 0 }}
+                  </strong>
                 </span>
                 <span v-if="isSelfProfile && signStatus">
                   本月连签
@@ -176,6 +184,11 @@ async function handleToggleLike(blog: Blog) {
 
           <div class="flex flex-wrap items-center gap-2.5">
             <template v-if="isSelfProfile">
+              <UiButton variant="ink" size="sm" @click="router.push('/me/orders')">
+                <Ticket class="h-4 w-4 text-amber" />
+                <span>我的订单与电子券包</span>
+              </UiButton>
+
               <UiButton
                 :variant="signStatus?.signedToday ? 'moss' : 'primary'"
                 size="sm"

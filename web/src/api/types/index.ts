@@ -76,6 +76,48 @@ export interface Voucher {
   endTime?: string | null
   shopName?: string | null
   shopArea?: string | null
+  claimed?: boolean | null
+  userOrderId?: string | null
+  userOrderStatus?: number | null // 0 排队中 | 1 未支付 | 2 已支付 | 3 已核销 | 4 已取消
+}
+
+export type DropStateFilter = 'live' | 'upcoming' | 'ended' | 'all'
+
+export type SeckillPollState = 'QUEUING' | 'CREATED' | 'FAILED'
+
+export interface SeckillPollResult {
+  orderId: string
+  voucherId?: string | null
+  state: SeckillPollState
+  reason?: string | null
+  orderStatus?: number | null
+}
+
+export interface VoucherOrderDetail {
+  id: string
+  userId: string
+  voucherId: string
+  shopId?: string | null
+  payType: number // 1 余额支付 | 2 支付宝 | 3 微信支付
+  status: number // 1 未支付 | 2 已支付(待核销) | 3 已核销 | 4 已取消
+  createTime: string
+  expireTime?: string | null
+  payTime?: string | null
+  useTime?: string | null
+  refundTime?: string | null
+  updateTime?: string | null
+  voucherTitle: string
+  voucherSubTitle?: string | null
+  voucherCover?: string | null
+  voucherTag?: string | null
+  voucherRules?: string | null
+  payValue: number
+  actualValue: number
+  voucherType: number // 0 普通券 | 1 秒杀券
+  shopName?: string | null
+  shopArea?: string | null
+  shopAddress?: string | null
+  verifyCode?: string | null
 }
 
 export interface Blog {

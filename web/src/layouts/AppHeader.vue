@@ -23,7 +23,8 @@ const navItems = [
 
 const userMenuEntries = computed<DropdownEntry[]>(() => [
   { key: 'me', label: '个人主页与收藏' },
-  { key: 'drops', label: '限时好价与券包' },
+  { key: 'orders', label: '我的订单与电子券包' },
+  { key: 'drops', label: '限时好价日历' },
   { key: 'logout', label: '退出当前账号', danger: true, dividerBefore: true },
 ])
 
@@ -35,6 +36,8 @@ function isNavActive(to: string): boolean {
 async function onUserMenuSelect(key: string) {
   if (key === 'me') {
     router.push('/me')
+  } else if (key === 'orders') {
+    router.push('/me/orders')
   } else if (key === 'drops') {
     router.push('/drops')
   } else if (key === 'logout') {

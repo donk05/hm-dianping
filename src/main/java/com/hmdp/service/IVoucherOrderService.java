@@ -1,18 +1,24 @@
 package com.hmdp.service;
 
+import com.baomidou.mybatisplus.extension.service.IService;
 import com.hmdp.dto.Result;
 import com.hmdp.entity.VoucherOrder;
-import com.baomidou.mybatisplus.extension.service.IService;
 
-/**
- * <p>
- *  服务类
- * </p>
- *
- * @author 虎哥
- * @since 2021-12-22
- */
 public interface IVoucherOrderService extends IService<VoucherOrder> {
 
     Result seckillVoucher(Long voucherId);
+
+    Result querySeckillResult(Long orderId);
+
+    Result claimOrdinaryVoucher(Long voucherId);
+
+    Result queryMyOrders(Integer status, Integer current);
+
+    Result queryOrderById(Long orderId);
+
+    Result payOrder(Long orderId, Integer payType);
+
+    Result verifyOrder(Long orderId, String code);
+
+    Result cancelOrder(Long orderId);
 }
