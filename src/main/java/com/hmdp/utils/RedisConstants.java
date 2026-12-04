@@ -3,6 +3,9 @@ package com.hmdp.utils;
 public class RedisConstants {
     public static final String LOGIN_CODE_KEY = "login:code:";
     public static final Long LOGIN_CODE_TTL = 2L;
+    public static final String LOGIN_CODE_COOLDOWN_KEY = "login:code:cooldown:";
+    public static final Long LOGIN_CODE_COOLDOWN_TTL = 60L;
+    public static final String LOCK_USER_REGISTER_KEY = "lock:user:register:";
     public static final String LOGIN_USER_KEY = "login:token:";
     public static final Long LOGIN_USER_TTL = 30L;
 
@@ -21,7 +24,13 @@ public class RedisConstants {
     public static final String SECKILL_ORDER_KEY = "seckill:order:";
     public static final String SECKILL_RESERVATION_KEY = "seckill:reservation:";
     public static final String BLOG_LIKED_KEY = "blog:liked:";
+    public static final String LOCK_BLOG_LIKE_KEY = "lock:blog:like:";
+    public static final String COMMENT_LIKED_KEY = "comment:liked:";
+    public static final String LOCK_COMMENT_LIKE_KEY = "lock:comment:like:";
     public static final String FEED_KEY = "feed:";
+    public static final String FOLLOWS_KEY = "follows:";
+    public static final Long FOLLOWS_TTL = 30L;
+    public static final String LOCK_FOLLOW_KEY = "lock:follow:";
     public static final String SHOP_GEO_KEY = "shop:geo:";
     public static final String USER_SIGN_KEY = "sign:";
 

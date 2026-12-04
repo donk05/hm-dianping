@@ -1,32 +1,61 @@
 package com.hmdp.utils;
 
-import cn.hutool.core.bean.BeanUtil;
 import cn.hutool.core.util.StrUtil;
-import com.hmdp.dto.UserDTO;
-import com.hmdp.entity.User;
-import org.springframework.beans.BeanUtils;
-import org.springframework.data.redis.core.StringRedisTemplate;
-import org.springframework.lang.Nullable;
+import org.springframework.util.AntPathMatcher;
 import org.springframework.web.servlet.HandlerInterceptor;
 
 import javax.servlet.http.HttpServletRequest;
 import javax.servlet.http.HttpServletResponse;
-import javax.servlet.http.HttpSession;
-import java.util.Map;
-import java.util.concurrent.TimeUnit;
+import java.util.Arrays;
+import java.util.Collections;
+import java.util.List;
 
 public class LoginInterceptor implements HandlerInterceptor {
 
+    private static final List<String> PUBLIC_GET_PATTERNS = Collections.unmodifiableList(Arrays.asList(
+            "/shop",
+            "/shop/**",
+            "/shop-type",
+            "/shop-type/**",
+            "/voucher",
+            "/voucher/**"
+    ));
+
+    private final AntPathMatcher pathMatcher = new AntPathMatcher();
+
     @Override
     public boolean preHandle(HttpServletRequest request, HttpServletResponse response, Object handler) throws Exception {
-
-        //1.判断是否需要拦截（ThreadLocal是否有用户）
-        if(UserHolder.getUser()==null){
-            //拦截
-            response.setStatus(401);
-            return false;
+        if (UserHolder.getUser() != null) {
+            return true;
         }
-        return true;
+        if (isPublicGetRequest(request)) {
+            return true;
+        }
+        response.setStatus(HttpServletResponse.SC_UNAUTHORIZED);
+        return false;
     }
 
+    private boolean isPublicGetRequest(HttpServletRequest request) {
+        if (request == null || !"GET".equalsIgnoreCase(request.getMethod())) {
+            return false;
+        }
+        String path = resolvePath(request);
+        if (StrUtil.isBlank(path)) {
+            return false;
+        }
+        for (String pattern : PUBLIC_GET_PATTERNS) {
+            if (pathMatcher.match(pattern, path)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private String resolvePath(HttpServletRequest request) {
+        String servletPath = request.getServletPath();
+        if (StrUtil.isNotBlank(servletPath)) {
+            return servletPath;
+        }
+        return request.getRequestURI();
+    }
 }

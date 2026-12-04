@@ -3,6 +3,7 @@ package com.hmdp.controller;
 
 import cn.hutool.core.bean.BeanUtil;
 import com.hmdp.dto.LoginFormDTO;
+import com.hmdp.dto.PasswordFormDTO;
 import com.hmdp.dto.Result;
 import com.hmdp.dto.UserDTO;
 import com.hmdp.entity.User;
@@ -14,7 +15,7 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.web.bind.annotation.*;
 
 import javax.annotation.Resource;
-import javax.servlet.http.HttpSession;
+import javax.servlet.http.HttpServletRequest;
 
 /**
  * <p>
@@ -39,9 +40,16 @@ public class UserController {
      * 发送手机验证码
      */
     @PostMapping("code")
-    public Result sendCode(@RequestParam("phone") String phone, HttpSession session) {
-        //  发送短信验证码并保存验证码
-        return userService.sendCode(phone,session);
+    public Result sendCode(@RequestParam("phone") String phone) {
+        return userService.sendCode(phone);
+    }
+
+    /**
+     * 向当前登录用户绑定手机号发送验证码（用于设置/修改密码）
+     */
+    @PostMapping("/code/me")
+    public Result sendCodeForCurrentUser() {
+        return userService.sendCodeForCurrentUser();
     }
 
     /**
@@ -49,9 +57,8 @@ public class UserController {
      * @param loginForm 登录参数，包含手机号、验证码；或者手机号、密码
      */
     @PostMapping("/login")
-    public Result login(@RequestBody LoginFormDTO loginForm, HttpSession session){
-        //  实现登录功能
-        return userService.login(loginForm,session);
+    public Result login(@RequestBody LoginFormDTO loginForm) {
+        return userService.login(loginForm);
     }
 
     /**
@@ -59,54 +66,57 @@ public class UserController {
      * @return 无
      */
     @PostMapping("/logout")
-    public Result logout(){
-        // TODO 实现登出功能
-        return Result.fail("功能未完成");
+    public Result logout(HttpServletRequest request) {
+        return userService.logout(request.getHeader("authorization"));
+    }
+
+    /**
+     * 设置或修改当前登录用户的密码
+     */
+    @PutMapping("/password")
+    public Result updatePassword(@RequestBody PasswordFormDTO passwordForm) {
+        return userService.updatePassword(passwordForm);
     }
 
     @GetMapping("/me")
-    public Result me(){
-        //  获取当前登录的用户并返回
+    public Result me() {
         UserDTO user = UserHolder.getUser();
         return Result.ok(user);
     }
 
     @GetMapping("/info/{id}")
-    public Result info(@PathVariable("id") Long userId){
-        // 查询详情
+    public Result info(@PathVariable("id") Long userId) {
         UserInfo info = userInfoService.getById(userId);
         if (info == null) {
-            // 没有详情，应该是第一次查看详情
             return Result.ok();
         }
         info.setCreateTime(null);
         info.setUpdateTime(null);
-        // 返回
         return Result.ok(info);
     }
 
-    // UserController 根据id查询用户
-
     @GetMapping("/{id}")
-    public Result queryUserById(@PathVariable("id") Long userId){
-        // 查询详情
+    public Result queryUserById(@PathVariable("id") Long userId) {
         User user = userService.getById(userId);
         if (user == null) {
             return Result.ok();
         }
         UserDTO userDTO = BeanUtil.copyProperties(user, UserDTO.class);
-        // 返回
         return Result.ok(userDTO);
     }
 
-    //用户签到
     @PostMapping("/sign")
-    public Result sign(){
+    public Result sign() {
         return userService.sign();
     }
 
     @GetMapping("/sign/count")
-    public Result signCount(){
-        return  userService.signCount();
+    public Result signCount() {
+        return userService.signCount();
+    }
+
+    @GetMapping("/sign/status")
+    public Result signStatus() {
+        return userService.signStatus();
     }
 }
