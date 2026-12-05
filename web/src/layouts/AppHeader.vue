@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { MapPin, Moon, Search, Sparkles, Sun, User } from 'lucide-vue-next'
+import { MapPin, Moon, PenLine, Search, Sparkles, Sun, User } from 'lucide-vue-next'
 import { toast } from 'vue-sonner'
 import { useAuthStore } from '@/stores/auth'
 import { useUiStore } from '@/stores/ui'
@@ -44,6 +44,14 @@ async function onUserMenuSelect(key: string) {
     await authStore.logout()
     toast.success('已安全退出登录')
   }
+}
+
+function goPublish() {
+  if (!authStore.isAuthenticated) {
+    uiStore.openLoginDrawer(() => router.push('/publish'))
+    return
+  }
+  router.push('/publish')
 }
 </script>
 
@@ -160,6 +168,16 @@ async function onUserMenuSelect(key: string) {
         >
           <User class="h-3.5 w-3.5" />
           <span>登录</span>
+        </UiButton>
+
+        <UiButton
+          variant="outline"
+          size="sm"
+          class="hidden md:inline-flex"
+          @click="goPublish"
+        >
+          <PenLine class="h-3.5 w-3.5 text-terracotta" />
+          <span>发布手记</span>
         </UiButton>
 
         <UiButton

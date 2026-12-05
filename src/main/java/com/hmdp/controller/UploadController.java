@@ -2,12 +2,17 @@ package com.hmdp.controller;
 
 import cn.hutool.core.util.StrUtil;
 import com.hmdp.dto.Result;
+import com.hmdp.dto.UserDTO;
+import com.hmdp.service.IUserService;
 import com.hmdp.utils.SystemConstants;
+import com.hmdp.utils.UserHolder;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.multipart.MultipartFile;
+
+import javax.servlet.http.HttpServletRequest;
 
 import java.io.IOException;
 import java.nio.file.Files;
@@ -31,7 +36,12 @@ public class UploadController {
             new HashSet<>(Arrays.asList("jpg", "jpeg", "png", "gif", "webp"))
     );
 
+    private static final long MAX_AVATAR_BYTES = 5L * 1024L * 1024L;
+
     private final Path imageUploadDir;
+
+    @Autowired(required = false)
+    private IUserService userService;
 
     @Autowired
     public UploadController(@Value("${hmdp.upload.image-dir:}") String configuredImageDir) {
@@ -58,6 +68,43 @@ public class UploadController {
             return Result.ok(fileName);
         } catch (IOException e) {
             throw new RuntimeException("文件上传失败", e);
+        }
+    }
+
+    @PostMapping("/avatar")
+    public Result uploadAvatar(@RequestParam("file") MultipartFile image, HttpServletRequest request) {
+        UserDTO currentUser = UserHolder.getUser();
+        if (currentUser == null || currentUser.getId() == null) {
+            return Result.fail("请先登录");
+        }
+        if (image == null || image.isEmpty()) {
+            return Result.fail("上传头像不能为空");
+        }
+        if (image.getSize() > MAX_AVATAR_BYTES) {
+            return Result.fail("头像大小不能超过 5MB");
+        }
+        String suffix = extractValidExtension(image.getOriginalFilename());
+        if (suffix == null) {
+            return Result.fail("仅支持 jpg、jpeg、png、gif、webp 格式图片");
+        }
+        try {
+            String fileName = StrUtil.format("/avatars/{}_{}.{}",
+                    currentUser.getId(), UUID.randomUUID().toString().replace("-", ""), suffix);
+            Path avatarsDir = imageUploadDir.resolve("avatars").normalize();
+            Path targetPath = imageUploadDir.resolve(stripLeadingSlashes(fileName)).normalize();
+            if (!targetPath.startsWith(avatarsDir) || targetPath.equals(avatarsDir)) {
+                return Result.fail("非法的文件路径");
+            }
+            Files.createDirectories(targetPath.getParent());
+            image.transferTo(targetPath.toFile());
+            String token = request == null ? null : request.getHeader("authorization");
+            if (userService != null) {
+                userService.updateAvatar(fileName, token);
+            }
+            log.debug("头像上传成功，userId={}, path={}", currentUser.getId(), fileName);
+            return Result.ok(fileName);
+        } catch (IOException e) {
+            throw new RuntimeException("头像上传失败", e);
         }
     }
 

@@ -143,6 +143,7 @@ public class BlogCommentsServiceImpl extends ServiceImpl<BlogCommentsMapper, Blo
         if (!updated) {
             throw new IllegalStateException("更新笔记评论数失败, blogId=" + blogId);
         }
+        runAfterCommit(() -> blogService.refreshBlogHotScoreSafely(blogId));
 
         entity.setNickName(loginUser.getNickName());
         entity.setIcon(loginUser.getIcon());
@@ -411,7 +412,13 @@ public class BlogCommentsServiceImpl extends ServiceImpl<BlogCommentsMapper, Blo
                     .eq("id", comment.getBlogId()));
         }
 
-        runAfterCommit(() -> deleteCommentLikeKeySafely(id));
+        Long targetBlogId = comment.getBlogId();
+        runAfterCommit(() -> {
+            deleteCommentLikeKeySafely(id);
+            if (targetBlogId != null) {
+                blogService.refreshBlogHotScoreSafely(targetBlogId);
+            }
+        });
         return Result.ok(delta);
     }
 

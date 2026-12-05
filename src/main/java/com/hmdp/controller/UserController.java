@@ -7,6 +7,7 @@ import com.hmdp.dto.PasswordFormDTO;
 import com.hmdp.dto.PublicUserInfoDTO;
 import com.hmdp.dto.Result;
 import com.hmdp.dto.UserDTO;
+import com.hmdp.dto.UserProfileFormDTO;
 import com.hmdp.entity.User;
 import com.hmdp.entity.UserInfo;
 import com.hmdp.service.IUserInfoService;
@@ -77,6 +78,23 @@ public class UserController {
     @PutMapping("/password")
     public Result updatePassword(@RequestBody PasswordFormDTO passwordForm) {
         return userService.updatePassword(passwordForm);
+    }
+
+    /**
+     * 编辑当前登录用户的个人资料（昵称、城市、简介、性别、生日）并同步刷新登录会话缓存
+     */
+    @PutMapping("/profile")
+    public Result updateProfile(@RequestBody UserProfileFormDTO profileForm, HttpServletRequest request) {
+        String token = request == null ? null : request.getHeader("authorization");
+        return userService.updateProfile(profileForm, token);
+    }
+
+    /**
+     * 当前登录用户的创作者数据看板（作品数、获赞、被收藏、阅读 UV、积分与连签）
+     */
+    @GetMapping("/dashboard")
+    public Result dashboard() {
+        return userService.queryCreatorDashboard();
     }
 
     @GetMapping("/me")

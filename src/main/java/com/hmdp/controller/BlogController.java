@@ -1,11 +1,13 @@
 package com.hmdp.controller;
 
+import cn.hutool.core.util.StrUtil;
 import com.hmdp.dto.Result;
 import com.hmdp.entity.Blog;
 import com.hmdp.service.IBlogService;
 import org.springframework.web.bind.annotation.*;
 
 import javax.annotation.Resource;
+import javax.servlet.http.HttpServletRequest;
 
 @RestController
 @RequestMapping("/blog")
@@ -35,8 +37,8 @@ public class BlogController {
     }
 
     @GetMapping("/{id}")
-    public Result queryBlogById(@PathVariable("id") Long id) {
-        return blogService.queryBlogById(id);
+    public Result queryBlogById(@PathVariable("id") Long id, HttpServletRequest request) {
+        return blogService.queryBlogById(id, resolveClientFingerprint(request));
     }
 
     @GetMapping("/likes/{id}")
@@ -63,5 +65,16 @@ public class BlogController {
             @RequestParam("lastId") Long max,
             @RequestParam(value = "offset", defaultValue = "0") Integer offset) {
         return blogService.queryBlogOfFollow(max, offset);
+    }
+
+    private String resolveClientFingerprint(HttpServletRequest request) {
+        if (request == null) {
+            return "anonymous";
+        }
+        String forwarded = request.getHeader("X-Forwarded-For");
+        if (StrUtil.isNotBlank(forwarded)) {
+            return forwarded.split(",")[0].trim();
+        }
+        return StrUtil.blankToDefault(request.getRemoteAddr(), "anonymous");
     }
 }

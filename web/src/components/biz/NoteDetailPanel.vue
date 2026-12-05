@@ -4,17 +4,21 @@ import { useRouter } from 'vue-router'
 import {
   ArrowLeft,
   ArrowRight,
+  Bookmark,
   ChevronDown,
+  Eye,
   Heart,
   MapPin,
   MessageCircle,
   Send,
   Share2,
   Store,
+  Trash2,
 } from 'lucide-vue-next'
 import { toast } from 'vue-sonner'
 import { useQuery, useQueryClient } from '@tanstack/vue-query'
 import { blogApi } from '@/api/modules/blog'
+import { favoriteApi } from '@/api/modules/favorite'
 import { userApi } from '@/api/modules/user'
 import type { BlogComment } from '@/api/types'
 import { formatPublishTime, splitImages } from '@/lib/utils'
@@ -46,6 +50,7 @@ const uiStore = useUiStore()
 
 const currentImgIdx = ref(0)
 const isFollowingAuthor = ref(false)
+const togglingFavorite = ref(false)
 const commentDraft = ref('')
 const replyTarget = ref<{ parentId: string; answerId: string; nickName: string } | null>(null)
 const postingComment = ref(false)
@@ -149,8 +154,49 @@ async function handleToggleLike() {
     queryClient.invalidateQueries({ queryKey: ['blog-detail', props.blogId] })
     queryClient.invalidateQueries({ queryKey: ['blog-likes', props.blogId] })
     queryClient.invalidateQueries({ queryKey: ['home-feed'] })
+    queryClient.invalidateQueries({ queryKey: ['discover-hot'] })
   } catch (err: any) {
     toast.error(err?.message || '点赞操作失败')
+  }
+}
+
+async function handleToggleFavorite() {
+  if (!blog.value) return
+  if (!authStore.isAuthenticated) {
+    uiStore.openLoginDrawer(() => handleToggleFavorite())
+    return
+  }
+  if (togglingFavorite.value) return
+  togglingFavorite.value = true
+  try {
+    const res = await favoriteApi.toggleFavorite(2, blog.value.id)
+    toast.success(res.isFavorite ? '已收藏这篇探店手记' : '已取消收藏')
+    queryClient.invalidateQueries({ queryKey: ['blog-detail', props.blogId] })
+    queryClient.invalidateQueries({ queryKey: ['my-favorite-blogs'] })
+    queryClient.invalidateQueries({ queryKey: ['creator-dashboard'] })
+  } catch (err: any) {
+    toast.error(err?.message || '收藏操作失败')
+  } finally {
+    togglingFavorite.value = false
+  }
+}
+
+function canDeleteComment(c: BlogComment): boolean {
+  const meId = authStore.user?.id
+  if (!meId) return false
+  return c.userId === meId || blog.value?.userId === meId
+}
+
+async function handleDeleteComment(c: BlogComment) {
+  if (!authStore.isAuthenticated) return
+  try {
+    await blogApi.deleteComment(c.id)
+    toast.success('评论已删除')
+    expandedReplies.value = {}
+    queryClient.invalidateQueries({ queryKey: ['blog-comments', props.blogId] })
+    queryClient.invalidateQueries({ queryKey: ['blog-detail', props.blogId] })
+  } catch (err: any) {
+    toast.error(err?.message || '删除评论失败')
   }
 }
 
@@ -347,6 +393,14 @@ async function handleShare() {
                 # {{ t }}
               </UiBadge>
             </div>
+
+            <div class="mt-3 flex items-center gap-3 text-[11px] text-stone tabular-nums">
+              <span class="inline-flex items-center gap-1">
+                <Eye class="h-3.5 w-3.5" />
+                {{ blog.views ?? 0 }} 次浏览
+              </span>
+              <span v-if="(blog.favorites ?? 0) > 0">· {{ blog.favorites }} 人收藏</span>
+            </div>
           </div>
 
           <!-- Related Shop Micro-Card -->
@@ -447,6 +501,15 @@ async function handleShare() {
                       >
                         回复
                       </button>
+                      <button
+                        v-if="canDeleteComment(root)"
+                        type="button"
+                        class="inline-flex cursor-pointer items-center gap-0.5 text-stone hover:text-terracotta"
+                        @click="handleDeleteComment(root)"
+                      >
+                        <Trash2 class="h-3 w-3" />
+                        <span>删除</span>
+                      </button>
                     </div>
 
                     <!-- Child Replies -->
@@ -479,19 +542,30 @@ async function handleShare() {
                             </button>
                           </div>
                           <p class="mt-0.5 leading-relaxed text-ink">{{ sub.content }}</p>
-                          <button
-                            type="button"
-                            class="mt-0.5 cursor-pointer text-[11px] text-stone hover:text-ink"
-                            @click="
-                              replyTarget = {
-                                parentId: root.id,
-                                answerId: sub.id,
-                                nickName: sub.nickName || '漫游者',
-                              }
-                            "
-                          >
-                            回复
-                          </button>
+                          <div class="mt-0.5 flex items-center gap-3">
+                            <button
+                              type="button"
+                              class="cursor-pointer text-[11px] text-stone hover:text-ink"
+                              @click="
+                                replyTarget = {
+                                  parentId: root.id,
+                                  answerId: sub.id,
+                                  nickName: sub.nickName || '漫游者',
+                                }
+                              "
+                            >
+                              回复
+                            </button>
+                            <button
+                              v-if="canDeleteComment(sub)"
+                              type="button"
+                              class="inline-flex cursor-pointer items-center gap-0.5 text-[11px] text-stone hover:text-terracotta"
+                              @click="handleDeleteComment(sub)"
+                            >
+                              <Trash2 class="h-2.5 w-2.5" />
+                              <span>删除</span>
+                            </button>
+                          </div>
                         </div>
                       </div>
 
@@ -556,7 +630,7 @@ async function handleShare() {
 
           <button
             type="button"
-            class="inline-flex h-9 cursor-pointer items-center gap-1 rounded-full px-2.5 text-xs font-medium transition-colors hover:bg-muted"
+            class="inline-flex h-9 cursor-pointer items-center gap-1 rounded-full px-2 text-xs font-medium transition-colors hover:bg-muted"
             :class="blog?.isLike ? 'text-terracotta' : 'text-ink'"
             @click="handleToggleLike"
           >
@@ -564,7 +638,19 @@ async function handleShare() {
             <span class="tabular-nums">{{ blog?.liked ?? 0 }}</span>
           </button>
 
-          <div class="inline-flex items-center gap-1 px-1.5 text-xs text-stone tabular-nums">
+          <button
+            type="button"
+            :disabled="togglingFavorite"
+            aria-label="收藏笔记"
+            class="inline-flex h-9 cursor-pointer items-center gap-1 rounded-full px-2 text-xs font-medium transition-colors hover:bg-muted"
+            :class="blog?.isFavorite ? 'text-amber' : 'text-ink'"
+            @click="handleToggleFavorite"
+          >
+            <Bookmark class="h-4 w-4" :class="blog?.isFavorite ? 'fill-current' : ''" />
+            <span class="tabular-nums">{{ blog?.favorites ?? 0 }}</span>
+          </button>
+
+          <div class="inline-flex items-center gap-1 px-1 text-xs text-stone tabular-nums">
             <MessageCircle class="h-4 w-4" />
             <span>{{ commentPage?.total ?? blog?.comments ?? 0 }}</span>
           </div>

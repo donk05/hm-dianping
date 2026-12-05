@@ -39,6 +39,7 @@ public class RedisConstants {
     public static final Long FOLLOWS_TTL = 30L;
     public static final String LOCK_FOLLOW_KEY = "lock:follow:";
     public static final String SHOP_GEO_KEY = "shop:geo:";
+    public static final String SHOP_GEO_ALL_KEY = "shop:geo:all";
     public static final String USER_SIGN_KEY = "sign:";
 
     public static final String CACHE_SHOP_TYPE_KEY = "cache:shop:type";
@@ -49,4 +50,7 @@ public class RedisConstants {
     public static final String LOCK_HOME_KEY = "lock:home:";
     public static final Long CACHE_HOME_TTL = 10L;
     public static final String UV_SITE_KEY = "uv:site:";
+    public static final String UV_SHOP_KEY = "uv:shop:";
+    public static final String UV_BLOG_KEY = "uv:blog:";
+    public static final String SEARCH_HOT_KEY = "search:hot";
 }

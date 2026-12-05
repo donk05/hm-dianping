@@ -88,19 +88,25 @@ public class BootstrapWarmupRunner implements ApplicationRunner {
                     .filter(s -> s.getId() != null && s.getTypeId() != null && isValidCoord(s.getX(), s.getY()))
                     .collect(Collectors.groupingBy(Shop::getTypeId));
             int total = 0;
+            List<RedisGeoCommands.GeoLocation<String>> allLocations = new ArrayList<>();
             for (Map.Entry<Long, List<Shop>> entry : byType.entrySet()) {
                 String key = RedisConstants.SHOP_GEO_KEY + entry.getKey();
                 List<RedisGeoCommands.GeoLocation<String>> locations = new ArrayList<>(entry.getValue().size());
                 for (Shop shop : entry.getValue()) {
-                    locations.add(new RedisGeoCommands.GeoLocation<>(
+                    RedisGeoCommands.GeoLocation<String> loc = new RedisGeoCommands.GeoLocation<>(
                             shop.getId().toString(),
                             new Point(shop.getX(), shop.getY())
-                    ));
+                    );
+                    locations.add(loc);
+                    allLocations.add(loc);
                 }
                 if (!locations.isEmpty()) {
                     stringRedisTemplate.opsForGeo().add(key, locations);
                     total += locations.size();
                 }
+            }
+            if (!allLocations.isEmpty()) {
+                stringRedisTemplate.opsForGeo().add(RedisConstants.SHOP_GEO_ALL_KEY, allLocations);
             }
             return total;
         } catch (Exception e) {

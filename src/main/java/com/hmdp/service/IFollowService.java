@@ -21,4 +21,8 @@ public interface IFollowService extends IService<Follow> {
     Result isFollow(Long followUserId);
 
     Result commonFollow(Long followUserId);
+
+    Result queryFans(Long userId, Integer current);
+
+    Result queryFollowees(Long userId, Integer current);
 }

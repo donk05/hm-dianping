@@ -35,7 +35,8 @@ public class LoginInterceptor implements HandlerInterceptor {
             "/user/info/{id:[0-9]+}",
             "/follow/or/not/{id:[0-9]+}",
             "/follow/fans/{id:[0-9]+}",
-            "/follow/followees/{id:[0-9]+}"
+            "/follow/followees/{id:[0-9]+}",
+            "/favorite/check"
     ));
 
     private final AntPathMatcher pathMatcher = new AntPathMatcher();

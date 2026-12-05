@@ -41,6 +41,9 @@ public class Blog implements Serializable {
     private Boolean isLike;
 
     @TableField(exist = false)
+    private Boolean isFavorite;
+
+    @TableField(exist = false)
     private String shopName;
 
     @TableField(exist = false)

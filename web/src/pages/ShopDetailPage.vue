@@ -1,14 +1,19 @@
 <script setup lang="ts">
-import { computed, onMounted, reactive, ref } from 'vue'
+import { computed, onMounted, onUnmounted, reactive, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import dayjs from 'dayjs'
 import {
   ArrowLeft,
+  ArrowRight,
+  Bookmark,
   CheckCircle2,
   Clock,
+  Eye,
   Flame,
+  Images,
   Loader2,
   MapPin,
+  PenLine,
   Phone,
   QrCode,
   Quote,
@@ -16,10 +21,12 @@ import {
   Star,
   Ticket,
   Timer,
+  X,
 } from 'lucide-vue-next'
 import { toast } from 'vue-sonner'
 import { useQuery, useQueryClient } from '@tanstack/vue-query'
 import { blogApi } from '@/api/modules/blog'
+import { favoriteApi } from '@/api/modules/favorite'
 import { orderApi } from '@/api/modules/order'
 import { shopApi } from '@/api/modules/shop'
 import type { Blog, Voucher } from '@/api/types'
@@ -53,15 +60,44 @@ const pollDialogOpen = ref<boolean>(false)
 const pollOrderId = ref<string | null>(null)
 const pollVoucher = ref<Voucher | null>(null)
 
+const lightboxOpen = ref(false)
+const lightboxIdx = ref(0)
+const isShopFavorited = ref(false)
+const togglingFav = ref(false)
+
+function handleLightboxKeydown(e: KeyboardEvent) {
+  if (!lightboxOpen.value) return
+  if (e.key === 'Escape') {
+    lightboxOpen.value = false
+  } else if (e.key === 'ArrowLeft') {
+    prevLightboxImg()
+  } else if (e.key === 'ArrowRight') {
+    nextLightboxImg()
+  }
+}
+
 onMounted(() => {
   clockStore.syncWithServer()
+  window.addEventListener('keydown', handleLightboxKeydown)
+})
+
+onUnmounted(() => {
+  window.removeEventListener('keydown', handleLightboxKeydown)
 })
 
 const { data: shop, isLoading: shopLoading } = useQuery({
-  queryKey: computed(() => ['shop-detail', shopId.value]),
+  queryKey: computed(() => ['shop-detail', shopId.value, authStore.user?.id || 'guest']),
   queryFn: () => shopApi.getShopById(shopId.value),
   enabled: computed(() => Boolean(shopId.value)),
 })
+
+watch(
+  () => shop.value?.isFavorite,
+  (val) => {
+    isShopFavorited.value = Boolean(val)
+  },
+  { immediate: true }
+)
 
 const { data: vouchers, refetch: refetchVouchers } = useQuery({
   queryKey: computed(() => ['shop-vouchers', shopId.value, authStore.user?.id || 'guest']),
@@ -202,6 +238,52 @@ async function handleToggleLike(blog: Blog) {
     toast.error(err?.message || '点赞失败')
   }
 }
+
+function openLightbox(index: number) {
+  if (gallery.value.length === 0) return
+  lightboxIdx.value = Math.max(0, Math.min(index, gallery.value.length - 1))
+  lightboxOpen.value = true
+}
+
+function prevLightboxImg() {
+  if (gallery.value.length <= 1) return
+  lightboxIdx.value = (lightboxIdx.value - 1 + gallery.value.length) % gallery.value.length
+}
+
+function nextLightboxImg() {
+  if (gallery.value.length <= 1) return
+  lightboxIdx.value = (lightboxIdx.value + 1) % gallery.value.length
+}
+
+async function handleToggleShopFavorite() {
+  if (!shop.value) return
+  if (!authStore.isAuthenticated) {
+    uiStore.openLoginDrawer(() => handleToggleShopFavorite())
+    return
+  }
+  if (togglingFav.value) return
+  togglingFav.value = true
+  try {
+    const res = await favoriteApi.toggleFavorite(1, shop.value.id)
+    isShopFavorited.value = res.isFavorite
+    toast.success(res.isFavorite ? '已加入心愿单收藏夹' : '已从心愿单移除')
+    queryClient.invalidateQueries({ queryKey: ['my-favorite-shops'] })
+    queryClient.invalidateQueries({ queryKey: ['shop-detail', shopId.value] })
+  } catch (err: any) {
+    toast.error(err?.message || '收藏操作失败')
+  } finally {
+    togglingFav.value = false
+  }
+}
+
+function goWriteNoteForShop() {
+  if (!shop.value) return
+  if (!authStore.isAuthenticated) {
+    uiStore.openLoginDrawer(() => goWriteNoteForShop())
+    return
+  }
+  router.push({ path: '/publish', query: { shopId: shop.value.id, shopName: shop.value.name } })
+}
 </script>
 
 <template>
@@ -242,32 +324,67 @@ async function handleToggleLike(blog: Blog) {
     <template v-else>
       <!-- Bento Header Photo Gallery + Editorial Shop Card -->
       <section class="grid gap-6 lg:grid-cols-12">
-        <div class="grid gap-3 sm:grid-cols-4 lg:col-span-7">
-          <div
-            class="overflow-hidden rounded-3xl border border-subtle bg-muted sm:col-span-3 sm:row-span-2 aspect-[16/11]"
+        <div class="relative grid gap-3 sm:grid-cols-4 lg:col-span-7">
+          <button
+            type="button"
+            class="group relative overflow-hidden rounded-3xl border border-subtle bg-muted sm:col-span-3 sm:row-span-2 aspect-[16/11] cursor-pointer text-left"
+            @click="openLightbox(0)"
           >
-            <img :src="gallery[0]" :alt="shop.name" class="h-full w-full object-cover" />
-          </div>
-          <div
+            <img
+              :src="gallery[0]"
+              :alt="shop.name"
+              class="h-full w-full object-cover transition-transform duration-500 group-hover:scale-103"
+            />
+            <span
+              class="absolute right-3 bottom-3 inline-flex items-center gap-1.5 rounded-full bg-black/55 px-3 py-1.5 text-xs font-medium text-white backdrop-blur-md"
+            >
+              <Images class="h-3.5 w-3.5" />
+              <span>查看画廊 ({{ gallery.length }} 张)</span>
+            </span>
+          </button>
+          <button
             v-for="(img, idx) in gallery.slice(1, 3)"
             :key="idx"
-            class="hidden overflow-hidden rounded-2xl border border-subtle bg-muted sm:block aspect-[4/3]"
+            type="button"
+            class="group hidden overflow-hidden rounded-2xl border border-subtle bg-muted sm:block aspect-[4/3] cursor-pointer"
+            @click="openLightbox(idx + 1)"
           >
-            <img :src="img" :alt="`${shop.name} ${idx + 2}`" class="h-full w-full object-cover" />
-          </div>
+            <img
+              :src="img"
+              :alt="`${shop.name} ${idx + 2}`"
+              class="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105"
+            />
+          </button>
         </div>
 
         <UiCard class="flex flex-col justify-between p-6 sm:p-8 lg:col-span-5">
           <div>
-            <div class="flex flex-wrap items-center gap-2">
-              <UiBadge v-if="shop.featured" variant="amber">CORNER SELECT 编辑精选</UiBadge>
-              <UiBadge variant="moss" class="tabular-nums">
-                <Star class="h-3 w-3 fill-current" />
-                {{ formatShopScore(shop.score) }} 分
-              </UiBadge>
-              <span v-if="shop.avgPrice" class="font-mono text-xs text-stone tabular-nums">
-                人均 ¥{{ shop.avgPrice }}
-              </span>
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <div class="flex flex-wrap items-center gap-2">
+                <UiBadge v-if="shop.featured" variant="amber">CORNER SELECT 编辑精选</UiBadge>
+                <UiBadge variant="moss" class="tabular-nums">
+                  <Star class="h-3 w-3 fill-current" />
+                  {{ formatShopScore(shop.score) }} 分
+                </UiBadge>
+                <span v-if="shop.avgPrice" class="font-mono text-xs text-stone tabular-nums">
+                  人均 ¥{{ shop.avgPrice }}
+                </span>
+              </div>
+
+              <button
+                type="button"
+                :disabled="togglingFav"
+                class="inline-flex cursor-pointer items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-semibold transition-all"
+                :class="
+                  isShopFavorited
+                    ? 'border-terracotta/50 bg-terracotta/12 text-terracotta'
+                    : 'border-subtle bg-muted/60 text-ink hover:border-terracotta/40 hover:text-terracotta'
+                "
+                @click="handleToggleShopFavorite"
+              >
+                <Bookmark class="h-3.5 w-3.5" :class="isShopFavorited ? 'fill-current' : ''" />
+                <span>{{ isShopFavorited ? '已收藏心愿单' : '收藏好店' }}</span>
+              </button>
             </div>
 
             <h1 class="mt-3 font-serif text-2xl font-bold text-ink sm:text-3xl">
@@ -301,6 +418,20 @@ async function handleToggleLike(blog: Blog) {
             <div v-if="shop.phone" class="flex items-center gap-2">
               <Phone class="h-4 w-4 shrink-0 text-stone" />
               <span class="font-mono tabular-nums">{{ shop.phone }}</span>
+            </div>
+            <div class="flex items-center justify-between pt-2">
+              <span
+                v-if="shop.viewCount != null"
+                class="inline-flex items-center gap-1 text-xs text-stone tabular-nums"
+              >
+                <Eye class="h-3.5 w-3.5" />
+                {{ shop.viewCount }} 位漫游者到访关注
+              </span>
+              <span v-else />
+              <UiButton variant="outline" size="sm" @click="goWriteNoteForShop">
+                <PenLine class="h-3.5 w-3.5 text-terracotta" />
+                <span>写本店探店手记</span>
+              </UiButton>
             </div>
           </div>
         </UiCard>
@@ -479,5 +610,77 @@ async function handleToggleLike(blog: Blog) {
       :voucher="pollVoucher"
       @resolved="handlePollResolved"
     />
+
+    <!-- Fullscreen Editorial Photo Lightbox -->
+    <Teleport to="body">
+      <div
+        v-if="lightboxOpen && gallery.length > 0"
+        class="fixed inset-0 z-50 flex flex-col items-center justify-center bg-black/92 p-4 backdrop-blur-md"
+        role="dialog"
+        aria-modal="true"
+        aria-label="店铺图片画廊预览"
+        @click.self="lightboxOpen = false"
+      >
+        <div class="flex w-full max-w-5xl items-center justify-between pb-3 text-white">
+          <div class="flex items-center gap-2 text-sm font-medium">
+            <span class="font-serif">{{ shop?.name }}</span>
+            <span class="font-mono text-xs text-white/65 tabular-nums">
+              {{ lightboxIdx + 1 }} / {{ gallery.length }}
+            </span>
+          </div>
+          <button
+            type="button"
+            aria-label="关闭灯箱"
+            class="inline-flex h-9 w-9 cursor-pointer items-center justify-center rounded-full bg-white/15 text-white transition-colors hover:bg-white/25"
+            @click="lightboxOpen = false"
+          >
+            <X class="h-5 w-5" />
+          </button>
+        </div>
+
+        <div class="relative flex max-h-[75vh] w-full max-w-5xl flex-1 items-center justify-center">
+          <img
+            :src="gallery[lightboxIdx]"
+            :alt="`${shop?.name} 实拍 ${lightboxIdx + 1}`"
+            class="max-h-[75vh] max-w-full rounded-2xl object-contain select-none"
+          />
+
+          <template v-if="gallery.length > 1">
+            <button
+              type="button"
+              aria-label="上一张"
+              class="absolute left-2 inline-flex h-11 w-11 cursor-pointer items-center justify-center rounded-full bg-black/55 text-white transition-colors hover:bg-black/80"
+              @click="prevLightboxImg"
+            >
+              <ArrowLeft class="h-5 w-5" />
+            </button>
+            <button
+              type="button"
+              aria-label="下一张"
+              class="absolute right-2 inline-flex h-11 w-11 cursor-pointer items-center justify-center rounded-full bg-black/55 text-white transition-colors hover:bg-black/80"
+              @click="nextLightboxImg"
+            >
+              <ArrowRight class="h-5 w-5" />
+            </button>
+          </template>
+        </div>
+
+        <div
+          v-if="gallery.length > 1"
+          class="mt-4 flex max-w-full items-center gap-2 overflow-x-auto pb-1"
+        >
+          <button
+            v-for="(thumb, idx) in gallery"
+            :key="idx"
+            type="button"
+            class="h-14 w-20 shrink-0 cursor-pointer overflow-hidden rounded-lg border-2 transition-all"
+            :class="idx === lightboxIdx ? 'border-terracotta opacity-100' : 'border-transparent opacity-55 hover:opacity-85'"
+            @click="lightboxIdx = idx"
+          >
+            <img :src="thumb" :alt="`缩略图 ${idx + 1}`" class="h-full w-full object-cover" />
+          </button>
+        </div>
+      </div>
+    </Teleport>
   </div>
 </template>

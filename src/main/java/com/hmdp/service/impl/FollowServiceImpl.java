@@ -3,22 +3,28 @@ package com.hmdp.service.impl;
 import cn.hutool.core.bean.BeanUtil;
 import cn.hutool.core.util.StrUtil;
 import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
+import com.baomidou.mybatisplus.core.conditions.update.UpdateWrapper;
+import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
 import com.hmdp.dto.Result;
 import com.hmdp.dto.UserDTO;
 import com.hmdp.entity.Blog;
 import com.hmdp.entity.Follow;
 import com.hmdp.entity.User;
+import com.hmdp.entity.UserInfo;
 import com.hmdp.mapper.BlogMapper;
 import com.hmdp.mapper.FollowMapper;
+import com.hmdp.mapper.UserInfoMapper;
 import com.hmdp.service.IFollowService;
 import com.hmdp.service.IUserService;
 import com.hmdp.utils.RedisConstants;
+import com.hmdp.utils.SystemConstants;
 import com.hmdp.utils.UserHolder;
 import lombok.extern.slf4j.Slf4j;
 import org.redisson.api.RLock;
 import org.redisson.api.RedissonClient;
 import org.springframework.aop.framework.AopContext;
+import org.springframework.dao.DuplicateKeyException;
 import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -29,10 +35,12 @@ import javax.annotation.Resource;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
 import java.util.concurrent.ThreadLocalRandom;
 import java.util.concurrent.TimeUnit;
+import java.util.function.Function;
 import java.util.stream.Collectors;
 
 /**
@@ -57,6 +65,8 @@ public class FollowServiceImpl extends ServiceImpl<FollowMapper, Follow> impleme
     private IUserService userService;
     @Resource
     private BlogMapper blogMapper;
+    @Resource
+    private UserInfoMapper userInfoMapper;
     @Resource
     private RedissonClient redissonClient;
 
@@ -114,6 +124,7 @@ public class FollowServiceImpl extends ServiceImpl<FollowMapper, Follow> impleme
             if (!saved) {
                 return Result.fail("关注失败");
             }
+            adjustFollowCountersInTx(userId, followUserId, true);
             runAfterCommit(() -> syncFollowCacheAfterFollow(userId, followUserId));
             return Result.ok();
         }
@@ -124,6 +135,7 @@ public class FollowServiceImpl extends ServiceImpl<FollowMapper, Follow> impleme
         if (!removed) {
             return Result.ok();
         }
+        adjustFollowCountersInTx(userId, followUserId, false);
 
         List<Blog> authorBlogs = blogMapper.selectList(new QueryWrapper<Blog>()
                 .select("id")
@@ -211,6 +223,116 @@ public class FollowServiceImpl extends ServiceImpl<FollowMapper, Follow> impleme
                 .map(u -> BeanUtil.copyProperties(u, UserDTO.class))
                 .collect(Collectors.toList());
         return Result.ok(userDTOS);
+    }
+
+    @Override
+    public Result queryFans(Long userId, Integer current) {
+        if (userId == null || userId <= 0L) {
+            return Result.fail("用户id不能为空");
+        }
+        int safeCurrent = current == null || current < 1 ? 1 : current;
+        Page<Follow> page = page(
+                new Page<>(safeCurrent, SystemConstants.MAX_PAGE_SIZE),
+                new QueryWrapper<Follow>()
+                        .eq("follow_user_id", userId)
+                        .orderByDesc("create_time")
+                        .orderByDesc("id")
+        );
+        return mapFollowPageToUsers(page, Follow::getUserId);
+    }
+
+    @Override
+    public Result queryFollowees(Long userId, Integer current) {
+        if (userId == null || userId <= 0L) {
+            return Result.fail("用户id不能为空");
+        }
+        int safeCurrent = current == null || current < 1 ? 1 : current;
+        Page<Follow> page = page(
+                new Page<>(safeCurrent, SystemConstants.MAX_PAGE_SIZE),
+                new QueryWrapper<Follow>()
+                        .eq("user_id", userId)
+                        .orderByDesc("create_time")
+                        .orderByDesc("id")
+        );
+        return mapFollowPageToUsers(page, Follow::getFollowUserId);
+    }
+
+    private Result mapFollowPageToUsers(Page<Follow> page, Function<Follow, Long> idExtractor) {
+        List<Follow> records = page == null || page.getRecords() == null
+                ? Collections.emptyList()
+                : page.getRecords();
+        long total = page == null ? 0L : page.getTotal();
+        if (records.isEmpty()) {
+            return Result.ok(Collections.emptyList(), total);
+        }
+        List<Long> ids = records.stream()
+                .filter(Objects::nonNull)
+                .map(idExtractor)
+                .filter(Objects::nonNull)
+                .distinct()
+                .collect(Collectors.toList());
+        if (ids.isEmpty()) {
+            return Result.ok(Collections.emptyList(), total);
+        }
+        List<User> users = userService.listByIds(ids);
+        if (users == null || users.isEmpty()) {
+            return Result.ok(Collections.emptyList(), total);
+        }
+        Map<Long, User> userMap = users.stream()
+                .filter(Objects::nonNull)
+                .filter(u -> u.getId() != null)
+                .collect(Collectors.toMap(User::getId, Function.identity(), (a, b) -> a));
+        List<UserDTO> ordered = new ArrayList<>(ids.size());
+        for (Long id : ids) {
+            User u = userMap.get(id);
+            if (u != null) {
+                ordered.add(BeanUtil.copyProperties(u, UserDTO.class));
+            }
+        }
+        return Result.ok(ordered, total);
+    }
+
+    private void adjustFollowCountersInTx(Long userId, Long followUserId, boolean increment) {
+        if (userInfoMapper == null) {
+            return;
+        }
+        if (increment) {
+            incrementUserInfoCounter(userId, "followee");
+            incrementUserInfoCounter(followUserId, "fans");
+        } else {
+            decrementUserInfoCounter(userId, "followee");
+            decrementUserInfoCounter(followUserId, "fans");
+        }
+    }
+
+    private void incrementUserInfoCounter(Long targetUserId, String column) {
+        int updated = userInfoMapper.update(null, new UpdateWrapper<UserInfo>()
+                .setSql(column + " = IFNULL(" + column + ", 0) + 1")
+                .eq("user_id", targetUserId));
+        if (updated == 0) {
+            UserInfo created = new UserInfo();
+            created.setUserId(targetUserId);
+            created.setCity("");
+            created.setIntroduce("");
+            created.setFans("fans".equals(column) ? 1 : 0);
+            created.setFollowee("followee".equals(column) ? 1 : 0);
+            created.setCredits(0);
+            created.setLevel(false);
+            try {
+                userInfoMapper.insert(created);
+            } catch (DuplicateKeyException ignored) {
+                userInfoMapper.update(null, new UpdateWrapper<UserInfo>()
+                        .setSql(column + " = IFNULL(" + column + ", 0) + 1")
+                        .eq("user_id", targetUserId));
+            }
+        }
+    }
+
+    private void decrementUserInfoCounter(Long targetUserId, String column) {
+        userInfoMapper.update(null, new UpdateWrapper<UserInfo>()
+                .setSql(column + " = CASE WHEN " + column + " IS NOT NULL AND " + column
+                        + " > 0 THEN " + column + " - 1 ELSE 0 END")
+                .eq("user_id", targetUserId));
     }
 
     boolean ensureFollowSetLoaded(Long userId) {

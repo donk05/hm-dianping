@@ -28,6 +28,11 @@ export const router = createRouter({
       component: () => import('@/pages/DropsPage.vue'),
     },
     {
+      path: '/publish',
+      name: 'publish',
+      component: () => import('@/pages/PublishPage.vue'),
+    },
+    {
       path: '/shop/:id',
       name: 'shop-detail',
       component: () => import('@/pages/ShopDetailPage.vue'),

@@ -1,11 +1,11 @@
 <script setup lang="ts">
-import { useRoute } from 'vue-router'
+import { useRoute, useRouter } from 'vue-router'
 import { Compass, Flame, Home, Plus, User } from 'lucide-vue-next'
-import { toast } from 'vue-sonner'
 import { useAuthStore } from '@/stores/auth'
 import { useUiStore } from '@/stores/ui'
 
 const route = useRoute()
+const router = useRouter()
 const authStore = useAuthStore()
 const uiStore = useUiStore()
 
@@ -17,11 +17,11 @@ function isActive(prefix: string) {
 function handlePublishClick() {
   if (!authStore.isAuthenticated) {
     uiStore.openLoginDrawer(() => {
-      toast.info('创作工作台将在阶段三开放完整多图发布能力')
+      router.push('/publish')
     })
     return
   }
-  toast.info('创作工作台将在阶段三开放完整多图拖拽发布')
+  router.push('/publish')
 }
 </script>
 

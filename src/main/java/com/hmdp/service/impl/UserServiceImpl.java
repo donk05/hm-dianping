@@ -7,12 +7,18 @@ import cn.hutool.core.util.StrUtil;
 import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
 import com.baomidou.mybatisplus.core.conditions.update.UpdateWrapper;
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
+import com.hmdp.dto.CreatorDashboardDTO;
 import com.hmdp.dto.LoginFormDTO;
 import com.hmdp.dto.PasswordFormDTO;
 import com.hmdp.dto.Result;
 import com.hmdp.dto.SignStatusDTO;
 import com.hmdp.dto.UserDTO;
+import com.hmdp.dto.UserProfileFormDTO;
+import com.hmdp.entity.Blog;
 import com.hmdp.entity.User;
+import com.hmdp.entity.UserInfo;
+import com.hmdp.mapper.BlogMapper;
+import com.hmdp.mapper.UserInfoMapper;
 import com.hmdp.mapper.UserMapper;
 import com.hmdp.service.IUserService;
 import com.hmdp.utils.PasswordEncoder;
@@ -25,12 +31,16 @@ import org.redisson.api.RLock;
 import org.redisson.api.RedissonClient;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.data.redis.connection.BitFieldSubCommands;
+import org.springframework.data.redis.core.HyperLogLogOperations;
 import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 import javax.annotation.Resource;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
+import java.util.ArrayList;
+import java.util.Collections;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -51,6 +61,10 @@ public class UserServiceImpl extends ServiceImpl<UserMapper, User> implements IU
     private static final DateTimeFormatter SIGN_MONTH_FORMATTER = DateTimeFormatter.ofPattern("yyyyMM");
     private static final int PASSWORD_MIN_LENGTH = 6;
     private static final int PASSWORD_MAX_LENGTH = 32;
+    private static final int MAX_NICKNAME_LENGTH = 32;
+    private static final int MAX_CITY_LENGTH = 64;
+    private static final int MAX_INTRODUCE_LENGTH = 128;
+    private static final int DAILY_SIGN_CREDITS = 10;
     private static final long REGISTER_LOCK_WAIT_SECONDS = 3L;
 
     @Resource
@@ -58,6 +72,12 @@ public class UserServiceImpl extends ServiceImpl<UserMapper, User> implements IU
 
     @Resource
     private RedissonClient redissonClient;
+
+    @Resource
+    private UserInfoMapper userInfoMapper;
+
+    @Resource
+    private BlogMapper blogMapper;
 
     @Override
     public Result sendCode(String phone) {
@@ -179,6 +199,154 @@ public class UserServiceImpl extends ServiceImpl<UserMapper, User> implements IU
         return Result.ok();
     }
 
+    @Transactional(rollbackFor = Exception.class)
+    @Override
+    public Result updateProfile(UserProfileFormDTO form, String token) {
+        UserDTO currentUser = UserHolder.getUser();
+        if (currentUser == null || currentUser.getId() == null) {
+            return Result.fail("请先登录");
+        }
+        if (form == null) {
+            return Result.fail("资料参数不能为空");
+        }
+        Long userId = currentUser.getId();
+
+        String normalizedNickName = null;
+        if (form.getNickName() != null) {
+            normalizedNickName = form.getNickName().trim();
+            if (StrUtil.isBlank(normalizedNickName) || normalizedNickName.length() > MAX_NICKNAME_LENGTH) {
+                return Result.fail("昵称长度需为1~32个字符");
+            }
+        }
+        String normalizedCity = form.getCity() == null ? null : form.getCity().trim();
+        if (normalizedCity != null && normalizedCity.length() > MAX_CITY_LENGTH) {
+            return Result.fail("所在城市不能超过64个字符");
+        }
+        String normalizedIntroduce = form.getIntroduce() == null ? null : form.getIntroduce().trim();
+        if (normalizedIntroduce != null && normalizedIntroduce.length() > MAX_INTRODUCE_LENGTH) {
+            return Result.fail("个人简介不能超过128个字符");
+        }
+
+        if (normalizedNickName != null) {
+            baseMapper.update(null, new UpdateWrapper<User>()
+                    .eq("id", userId)
+                    .set("nick_name", normalizedNickName));
+            currentUser.setNickName(normalizedNickName);
+            syncLoginTokenHashFieldSafely(token, "nickName", normalizedNickName);
+        }
+
+        if (userInfoMapper != null) {
+            UserInfo existing = userInfoMapper.selectById(userId);
+            if (existing == null) {
+                UserInfo created = new UserInfo();
+                created.setUserId(userId);
+                created.setCity(StrUtil.nullToEmpty(normalizedCity));
+                created.setIntroduce(StrUtil.nullToEmpty(normalizedIntroduce));
+                created.setGender(form.getGender());
+                created.setBirthday(form.getBirthday());
+                created.setFans(0);
+                created.setFollowee(0);
+                created.setCredits(0);
+                created.setLevel(false);
+                userInfoMapper.insert(created);
+            } else {
+                UpdateWrapper<UserInfo> updateWrapper = new UpdateWrapper<UserInfo>().eq("user_id", userId);
+                boolean hasInfoChange = false;
+                if (normalizedCity != null) {
+                    updateWrapper.set("city", normalizedCity);
+                    hasInfoChange = true;
+                }
+                if (normalizedIntroduce != null) {
+                    updateWrapper.set("introduce", normalizedIntroduce);
+                    hasInfoChange = true;
+                }
+                if (form.getGender() != null) {
+                    updateWrapper.set("gender", form.getGender());
+                    hasInfoChange = true;
+                }
+                if (form.getBirthday() != null) {
+                    updateWrapper.set("birthday", form.getBirthday());
+                    hasInfoChange = true;
+                }
+                if (hasInfoChange) {
+                    userInfoMapper.update(null, updateWrapper);
+                }
+            }
+        }
+
+        User freshUser = baseMapper.selectById(userId);
+        UserDTO updatedDto = freshUser != null
+                ? BeanUtil.copyProperties(freshUser, UserDTO.class)
+                : currentUser;
+        if (freshUser != null) {
+            syncLoginTokenHashFieldSafely(token, "nickName", StrUtil.nullToEmpty(freshUser.getNickName()));
+            syncLoginTokenHashFieldSafely(token, "icon", StrUtil.nullToEmpty(freshUser.getIcon()));
+        }
+        return Result.ok(updatedDto);
+    }
+
+    @Override
+    public Result updateAvatar(String avatarPath, String token) {
+        UserDTO currentUser = UserHolder.getUser();
+        if (currentUser == null || currentUser.getId() == null) {
+            return Result.fail("请先登录");
+        }
+        if (StrUtil.isBlank(avatarPath)) {
+            return Result.fail("头像路径不能为空");
+        }
+        String trimmed = avatarPath.trim();
+        baseMapper.update(null, new UpdateWrapper<User>()
+                .eq("id", currentUser.getId())
+                .set("icon", trimmed));
+        currentUser.setIcon(trimmed);
+        syncLoginTokenHashFieldSafely(token, "icon", trimmed);
+        return Result.ok(trimmed);
+    }
+
+    @Override
+    public Result queryCreatorDashboard() {
+        UserDTO currentUser = UserHolder.getUser();
+        if (currentUser == null || currentUser.getId() == null) {
+            return Result.fail("请先登录");
+        }
+        Long userId = currentUser.getId();
+        List<Blog> blogs = blogMapper == null
+                ? Collections.emptyList()
+                : blogMapper.selectList(new QueryWrapper<Blog>().eq("user_id", userId));
+        if (blogs == null) {
+            blogs = Collections.emptyList();
+        }
+
+        long totalLikes = 0L;
+        long totalFavorites = 0L;
+        long totalViews = 0L;
+        for (Blog b : blogs) {
+            if (b == null) {
+                continue;
+            }
+            totalLikes += b.getLiked() == null ? 0L : Math.max(0, b.getLiked());
+            totalFavorites += b.getFavorites() == null ? 0L : Math.max(0, b.getFavorites());
+            long baseViews = b.getViews() == null ? 0L : Math.max(0, b.getViews());
+            long hllUv = readBlogUvSafely(b.getId());
+            totalViews += baseViews + hllUv;
+        }
+
+        UserInfo info = userInfoMapper == null ? null : userInfoMapper.selectById(userId);
+        long signBits = querySignBits(userId, currentDateTime());
+
+        CreatorDashboardDTO dto = new CreatorDashboardDTO();
+        dto.setBlogCount(blogs.size());
+        dto.setTotalLikes(totalLikes);
+        dto.setTotalFavorites(totalFavorites);
+        dto.setTotalViews(totalViews);
+        dto.setCredits(info == null || info.getCredits() == null ? 0 : info.getCredits());
+        dto.setFans(info == null || info.getFans() == null ? 0 : info.getFans());
+        dto.setFollowee(info == null || info.getFollowee() == null ? 0 : info.getFollowee());
+        dto.setConsecutiveSignDays(countConsecutiveDays(signBits));
+        dto.setMonthSignDays(Long.bitCount(signBits));
+        return Result.ok(dto);
+    }
+
     @Override
     public Result sign() {
         UserDTO currentUser = UserHolder.getUser();
@@ -188,8 +356,18 @@ public class UserServiceImpl extends ServiceImpl<UserMapper, User> implements IU
         LocalDateTime now = currentDateTime();
         String key = buildSignKey(currentUser.getId(), now);
         int dayOfMonth = now.getDayOfMonth();
-        stringRedisTemplate.opsForValue().setBit(key, dayOfMonth - 1, true);
-        return Result.ok();
+        Boolean previousBit = stringRedisTemplate.opsForValue().setBit(key, dayOfMonth - 1, true);
+        boolean firstSignToday = !Boolean.TRUE.equals(previousBit);
+        int creditsEarned = 0;
+        if (firstSignToday) {
+            awardSignCreditsSafely(currentUser.getId(), DAILY_SIGN_CREDITS);
+            creditsEarned = DAILY_SIGN_CREDITS;
+        }
+        Map<String, Object> result = new HashMap<>(4);
+        result.put("signedToday", true);
+        result.put("firstSignToday", firstSignToday);
+        result.put("creditsEarned", creditsEarned);
+        return Result.ok(result);
     }
 
     @Override
@@ -208,15 +386,98 @@ public class UserServiceImpl extends ServiceImpl<UserMapper, User> implements IU
         if (currentUser == null || currentUser.getId() == null) {
             return Result.fail("请先登录");
         }
-        long bits = querySignBits(currentUser.getId(), currentDateTime());
+        LocalDateTime now = currentDateTime();
+        long bits = querySignBits(currentUser.getId(), now);
         boolean signedToday = (bits & 1L) == 1L;
         int consecutiveDays = countConsecutiveDays(bits);
         int monthTotalDays = Long.bitCount(bits);
-        return Result.ok(new SignStatusDTO(signedToday, consecutiveDays, monthTotalDays));
+        List<Integer> signedDays = extractSignedDays(bits, now.getDayOfMonth());
+        SignStatusDTO dto = new SignStatusDTO(
+                signedToday,
+                consecutiveDays,
+                monthTotalDays,
+                now.getYear(),
+                now.getMonthValue(),
+                now.toLocalDate().lengthOfMonth(),
+                signedDays
+        );
+        return Result.ok(dto);
     }
 
     protected LocalDateTime currentDateTime() {
         return LocalDateTime.now();
+    }
+
+    private void awardSignCreditsSafely(Long userId, int delta) {
+        if (userInfoMapper == null || userId == null || delta <= 0) {
+            return;
+        }
+        try {
+            int updated = userInfoMapper.update(null, new UpdateWrapper<UserInfo>()
+                    .setSql("credits = IFNULL(credits, 0) + " + delta)
+                    .eq("user_id", userId));
+            if (updated == 0) {
+                UserInfo created = new UserInfo();
+                created.setUserId(userId);
+                created.setCity("");
+                created.setIntroduce("");
+                created.setFans(0);
+                created.setFollowee(0);
+                created.setCredits(delta);
+                created.setLevel(false);
+                try {
+                    userInfoMapper.insert(created);
+                } catch (DuplicateKeyException ignored) {
+                    userInfoMapper.update(null, new UpdateWrapper<UserInfo>()
+                            .setSql("credits = IFNULL(credits, 0) + " + delta)
+                            .eq("user_id", userId));
+                }
+            }
+        } catch (Exception e) {
+            log.warn("每日首签赠送积分失败，已降级忽略, userId={}, delta={}", userId, delta, e);
+        }
+    }
+
+    private void syncLoginTokenHashFieldSafely(String token, String field, String value) {
+        if (StrUtil.isBlank(token) || stringRedisTemplate == null) {
+            return;
+        }
+        try {
+            String tokenKey = RedisConstants.LOGIN_USER_KEY + token.trim();
+            stringRedisTemplate.opsForHash().put(tokenKey, field, StrUtil.nullToEmpty(value));
+        } catch (Exception e) {
+            log.warn("同步更新 Redis 登录态 Hash 字段失败, field={}", field, e);
+        }
+    }
+
+    private long readBlogUvSafely(Long blogId) {
+        if (blogId == null || stringRedisTemplate == null) {
+            return 0L;
+        }
+        try {
+            HyperLogLogOperations<String, String> hll = stringRedisTemplate.opsForHyperLogLog();
+            if (hll == null) {
+                return 0L;
+            }
+            Long size = hll.size(RedisConstants.UV_BLOG_KEY + blogId);
+            return size == null ? 0L : Math.max(0L, size);
+        } catch (Exception e) {
+            return 0L;
+        }
+    }
+
+    private List<Integer> extractSignedDays(long bits, int dayOfMonth) {
+        if (bits == 0L || dayOfMonth <= 0) {
+            return Collections.emptyList();
+        }
+        List<Integer> days = new ArrayList<>();
+        for (int day = 1; day <= dayOfMonth; day++) {
+            int shift = dayOfMonth - day;
+            if (((bits >>> shift) & 1L) == 1L) {
+                days.add(day);
+            }
+        }
+        return days;
     }
 
     private Result loginByCode(String phone, String code) {

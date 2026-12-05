@@ -12,6 +12,8 @@ public interface IBlogService extends IService<Blog> {
 
     Result queryBlogById(Long id);
 
+    Result queryBlogById(Long id, String clientFingerprint);
+
     Result queryMyBlog(Integer current);
 
     Result queryBlogByUserId(Long userId, Integer current);
@@ -27,4 +29,8 @@ public interface IBlogService extends IService<Blog> {
     Result queryBlogOfFollow(Long max, Integer offset);
 
     void enrichBlogList(List<Blog> blogs);
+
+    void refreshBlogHotScoreSafely(Long blogId);
+
+    long getBlogUvSafely(Long blogId);
 }

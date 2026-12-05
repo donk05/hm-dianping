@@ -56,6 +56,8 @@ export interface Shop {
   openHours?: string | null
   featured?: boolean | null
   distance?: number | null
+  isFavorite?: boolean | null
+  viewCount?: number | null
 }
 
 export interface Voucher {
@@ -127,6 +129,7 @@ export interface Blog {
   icon?: string | null
   name?: string | null
   isLike?: boolean | null
+  isFavorite?: boolean | null
   shopName?: string | null
   shopArea?: string | null
   title: string
@@ -186,6 +189,62 @@ export interface SignStatus {
   signedToday: boolean
   consecutiveDays: number
   monthTotalDays: number
+  year?: number
+  month?: number
+  daysInMonth?: number
+  signedDays?: number[]
+}
+
+export interface SignResult {
+  signedToday: boolean
+  firstSignToday: boolean
+  creditsEarned: number
+}
+
+export interface CreatorDashboard {
+  blogCount: number
+  totalLikes: number
+  totalFavorites: number
+  totalViews: number
+  credits: number
+  consecutiveSignDays: number
+  monthSignDays: number
+  fans: number
+  followee: number
+}
+
+export interface UserProfileForm {
+  nickName?: string
+  city?: string
+  introduce?: string
+  gender?: boolean
+  birthday?: string | null
+}
+
+export interface SearchResult {
+  keyword: string
+  type: 'all' | 'shop' | 'blog' | 'user'
+  shops: Shop[]
+  blogs: Blog[]
+  users: UserDTO[]
+  shopTotal: number
+  blogTotal: number
+  userTotal: number
+}
+
+export interface FavoriteToggleResult {
+  isFavorite: boolean
+  favorites: number
+}
+
+export interface PublishBlogPayload {
+  shopId: string
+  title: string
+  content: string
+  images: string
+  coverWidth?: number
+  coverHeight?: number
+  tags?: string
 }
 
 export interface HomeFeed {
