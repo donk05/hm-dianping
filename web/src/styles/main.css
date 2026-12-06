@@ -6,6 +6,7 @@
  * 「城隅 · CORNER」双模式语义化设计令牌 (Light: 暖纸杂志感 / Dark: 微醺夜览感)
  * ============================================================================ */
 :root {
+  color-scheme: light;
   --bg-paper: #f7f4ee;
   --bg-surface: #ffffff;
   --bg-muted: #efece6;
@@ -18,6 +19,7 @@
 }
 
 .dark {
+  color-scheme: dark;
   --bg-paper: #121211;
   --bg-surface: #1c1b19;
   --bg-muted: #262522;

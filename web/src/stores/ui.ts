@@ -7,6 +7,7 @@ export const useUiStore = defineStore('ui', () => {
   const isDark = ref<boolean>(resolveInitialTheme())
   const loginDrawerOpen = ref(false)
   const searchDialogOpen = ref(false)
+  const notificationDrawerOpen = ref(false)
   const selectedCity = ref('杭州')
   const pendingAction = ref<(() => void) | null>(null)
 
@@ -55,6 +56,7 @@ export const useUiStore = defineStore('ui', () => {
     isDark,
     loginDrawerOpen,
     searchDialogOpen,
+    notificationDrawerOpen,
     selectedCity,
     toggleTheme,
     openLoginDrawer,

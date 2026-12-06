@@ -372,6 +372,7 @@ async function handleActionClick(v: Voucher) {
                 :alt="item.title"
                 class="h-20 w-20 object-cover transition-transform duration-300 hover:scale-105"
                 loading="lazy"
+                decoding="async"
               />
             </button>
             <div class="min-w-0 flex-1">
@@ -425,7 +426,7 @@ async function handleActionClick(v: Voucher) {
             v-if="getVisualPhase(item) === 'QUEUING'"
             variant="amber"
             size="md"
-            class="bg-amber text-white"
+            class="bg-amber text-white dark:text-paper"
             @click="handleActionClick(item)"
           >
             <Loader2 class="h-4 w-4 animate-spin" />

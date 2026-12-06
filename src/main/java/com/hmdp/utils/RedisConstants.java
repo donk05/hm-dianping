@@ -41,6 +41,8 @@ public class RedisConstants {
     public static final String SHOP_GEO_KEY = "shop:geo:";
     public static final String SHOP_GEO_ALL_KEY = "shop:geo:all";
     public static final String USER_SIGN_KEY = "sign:";
+    public static final Long USER_SIGN_TTL_DAYS = 45L;
+    public static final Long USER_SIGN_EMPTY_TTL_MINUTES = 5L;
 
     public static final String CACHE_SHOP_TYPE_KEY = "cache:shop:type";
     public static final Long CACHE_SHOP_TYPE_TTL = 30L;
@@ -53,4 +55,6 @@ public class RedisConstants {
     public static final String UV_SHOP_KEY = "uv:shop:";
     public static final String UV_BLOG_KEY = "uv:blog:";
     public static final String SEARCH_HOT_KEY = "search:hot";
+    public static final String NOTIFICATION_UNREAD_KEY = "notify:unread:";
+    public static final Long NOTIFICATION_UNREAD_TTL = 10L;
 }

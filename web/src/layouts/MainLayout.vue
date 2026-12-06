@@ -4,6 +4,7 @@ import MobileTabBar from './MobileTabBar.vue'
 import CommandSearchDialog from '@/components/biz/CommandSearchDialog.vue'
 import LoginDrawer from '@/components/biz/LoginDrawer.vue'
 import NoteDetailModal from '@/components/biz/NoteDetailModal.vue'
+import NotificationDrawer from '@/components/biz/NotificationDrawer.vue'
 </script>
 
 <template>
@@ -31,6 +32,7 @@ import NoteDetailModal from '@/components/biz/NoteDetailModal.vue'
     <MobileTabBar />
     <CommandSearchDialog />
     <LoginDrawer />
+    <NotificationDrawer />
     <NoteDetailModal />
   </div>
 </template>

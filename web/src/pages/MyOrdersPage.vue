@@ -315,6 +315,7 @@ function handleOrderMutated() {
                   :alt="order.voucherTitle"
                   class="h-18 w-18 shrink-0 rounded-2xl border border-subtle object-cover"
                   loading="lazy"
+                  decoding="async"
                 />
                 <div class="min-w-0 space-y-1">
                   <h2 class="font-serif text-lg font-bold text-ink">

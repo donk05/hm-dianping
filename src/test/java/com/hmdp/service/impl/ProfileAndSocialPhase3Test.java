@@ -1,5 +1,7 @@
 package com.hmdp.service.impl;
 
+import com.baomidou.mybatisplus.annotation.IdType;
+import com.baomidou.mybatisplus.annotation.TableId;
 import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
 import com.baomidou.mybatisplus.core.conditions.update.UpdateWrapper;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
@@ -268,5 +270,32 @@ class ProfileAndSocialPhase3Test {
         assertEquals(1L, fansRes.getTotal());
         List<UserDTO> fans = (List<UserDTO>) fansRes.getData();
         assertEquals("粉丝一号", fans.get(0).getNickName());
+    }
+
+    @Test
+    void userInfoEntity_mustUseInputIdTypeForNonAutoUserIdAndInsertNewRow() throws Exception {
+        TableId tableId = UserInfo.class.getDeclaredField("userId").getAnnotation(TableId.class);
+        assertNotNull(tableId);
+        assertEquals("user_id", tableId.value());
+        assertEquals(IdType.INPUT, tableId.type());
+
+        UserDTO newUser = new UserDTO();
+        newUser.setId(1014L);
+        newUser.setNickName("user_new");
+        UserHolder.saveUser(newUser);
+
+        when(userInfoMapper.selectById(1014L)).thenReturn(null);
+        when(userMapper.selectById(1014L)).thenReturn(new User().setId(1014L).setNickName("新注册用户").setIcon(""));
+
+        UserProfileFormDTO form = new UserProfileFormDTO();
+        form.setNickName("新注册用户");
+        form.setIntroduce("喜欢品茶");
+        form.setGender(true);
+
+        Result res = userService.updateProfile(form, "tok-1014");
+        assertTrue(res.getSuccess());
+        verify(userInfoMapper, times(1)).insert(argThat(info ->
+                info != null && Long.valueOf(1014L).equals(info.getUserId()) && "喜欢品茶".equals(info.getIntroduce())
+        ));
     }
 }

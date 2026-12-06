@@ -3,6 +3,7 @@ import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
 import { Compass, Crosshair, MapPin, Minus, Plus, RotateCcw, Search, Star } from 'lucide-vue-next'
 import type { Shop } from '@/api/types'
 import { formatShopScore } from '@/lib/utils'
+import { useUiStore } from '@/stores/ui'
 
 export interface MapViewportBounds {
   minX: number
@@ -25,6 +26,7 @@ const emit = defineEmits<{
   resetViewport: []
 }>()
 
+const uiStore = useUiStore()
 const amapKey = (import.meta.env.VITE_AMAP_KEY || '').trim()
 const amapSecurityCode = (import.meta.env.VITE_AMAP_SECURITY_JS_CODE || '').trim()
 const amapContainerRef = ref<HTMLDivElement | null>(null)
@@ -194,7 +196,7 @@ async function initAmap() {
     amapInstance = new AMap.Map(amapContainerRef.value, {
       zoom: 12,
       center: [120.155, 30.274],
-      mapStyle: 'amap://styles/whitesmoke',
+      mapStyle: uiStore.isDark ? 'amap://styles/dark' : 'amap://styles/whitesmoke',
       resizeEnable: true,
     })
     const syncViewportBounds = () => {
@@ -251,6 +253,15 @@ watch(
   (val) => {
     if (mapMode.value === 'amap' && amapReady.value) {
       updateAmapActiveMarker(val)
+    }
+  }
+)
+
+watch(
+  () => uiStore.isDark,
+  (dark) => {
+    if (mapMode.value === 'amap' && amapInstance) {
+      amapInstance.setMapStyle?.(dark ? 'amap://styles/dark' : 'amap://styles/whitesmoke')
     }
   }
 )
@@ -445,7 +456,7 @@ function handleReset() {
             :x="pin.x"
             :y="pin.y - 13.5"
             text-anchor="middle"
-            class="fill-paper font-mono text-[10px] font-bold"
+            :class="pin.active ? 'fill-white font-mono text-[10px] font-bold' : 'fill-paper font-mono text-[10px] font-bold'"
           >
             ★{{ formatShopScore(pin.shop.score) }}
           </text>

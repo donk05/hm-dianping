@@ -137,6 +137,31 @@ CREATE TABLE IF NOT EXISTS `tb_banner` (
     KEY `idx_banner_status_sort` (`status`, `sort`)
 ) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4 COMMENT = '首页杂志专题横幅表';
 
+CREATE TABLE IF NOT EXISTS `tb_notification` (
+    `id`          BIGINT(20) UNSIGNED NOT NULL AUTO_INCREMENT COMMENT '主键',
+    `user_id`     BIGINT(20) UNSIGNED NOT NULL COMMENT '接收通知用户ID',
+    `actor_id`    BIGINT(20) UNSIGNED NOT NULL COMMENT '触发互动用户ID',
+    `type`        TINYINT(2) UNSIGNED NOT NULL COMMENT '通知类型：1点赞笔记 2评论回复 3新增关注',
+    `target_type` TINYINT(2) UNSIGNED NOT NULL COMMENT '目标类型：1笔记 2评论 3用户',
+    `target_id`   BIGINT(20) UNSIGNED NOT NULL COMMENT '目标ID（笔记ID或用户ID）',
+    `content`     VARCHAR(255) NULL DEFAULT NULL COMMENT '互动内容摘要',
+    `is_read`     TINYINT(1) UNSIGNED NOT NULL DEFAULT 0 COMMENT '是否已读：0未读 1已读',
+    `create_time` TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
+    PRIMARY KEY (`id`),
+    KEY `idx_notification_user_read_time` (`user_id`, `is_read`, `create_time`),
+    KEY `idx_notification_user_type_time` (`user_id`, `type`, `create_time`)
+) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4 COMMENT = '互动消息通知表（RocketMQ 异步解耦写入）';
+
+CREATE TABLE IF NOT EXISTS `tb_user_sign` (
+    `id`          BIGINT(20) UNSIGNED NOT NULL AUTO_INCREMENT COMMENT '主键',
+    `user_id`     BIGINT(20) UNSIGNED NOT NULL COMMENT '用户ID',
+    `sign_date`   DATE NOT NULL COMMENT '签到日期(yyyy-MM-dd)',
+    `create_time` TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '签到时间',
+    PRIMARY KEY (`id`),
+    UNIQUE KEY `uk_user_sign_user_date` (`user_id`, `sign_date`),
+    KEY `idx_user_sign_date` (`sign_date`)
+) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4 COMMENT = '用户每日签到持久化表（Redis BitMap 真源与积分防重兜底）';
+
 -- ============================================================================
 -- 4. 补齐高频查询复合索引与唯一约束（幂等）
 -- ============================================================================

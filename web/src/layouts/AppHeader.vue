@@ -1,8 +1,10 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { MapPin, Moon, PenLine, Search, Sparkles, Sun, User } from 'lucide-vue-next'
+import { useQuery } from '@tanstack/vue-query'
+import { Bell, MapPin, Moon, PenLine, Search, Sparkles, Sun, User } from 'lucide-vue-next'
 import { toast } from 'vue-sonner'
+import { fetchUnreadNotificationCount } from '@/api/modules/notification'
 import { useAuthStore } from '@/stores/auth'
 import { useUiStore } from '@/stores/ui'
 import UiAvatar from '@/components/ui/UiAvatar.vue'
@@ -23,10 +25,22 @@ const navItems = [
 
 const userMenuEntries = computed<DropdownEntry[]>(() => [
   { key: 'me', label: '个人主页与收藏' },
+  { key: 'notifications', label: unreadCount.value > 0 ? `互动消息 (${unreadBadgeText.value})` : '互动消息通知' },
   { key: 'orders', label: '我的订单与电子券包' },
   { key: 'drops', label: '限时好价日历' },
   { key: 'logout', label: '退出当前账号', danger: true, dividerBefore: true },
 ])
+
+const { data: unreadCountData } = useQuery({
+  queryKey: ['notifications', 'unread'],
+  queryFn: fetchUnreadNotificationCount,
+  enabled: computed(() => authStore.isAuthenticated),
+  staleTime: 30_000,
+  refetchInterval: 60_000,
+})
+
+const unreadCount = computed(() => unreadCountData.value ?? 0)
+const unreadBadgeText = computed(() => (unreadCount.value > 99 ? '99+' : String(unreadCount.value)))
 
 function isNavActive(to: string): boolean {
   if (to === '/') return route.path === '/'
@@ -36,6 +50,8 @@ function isNavActive(to: string): boolean {
 async function onUserMenuSelect(key: string) {
   if (key === 'me') {
     router.push('/me')
+  } else if (key === 'notifications') {
+    uiStore.notificationDrawerOpen = true
   } else if (key === 'orders') {
     router.push('/me/orders')
   } else if (key === 'drops') {
@@ -127,6 +143,22 @@ function goPublish() {
           >
             ⌘K
           </kbd>
+        </button>
+
+        <button
+          v-if="authStore.isAuthenticated"
+          type="button"
+          aria-label="打开互动消息通知"
+          class="relative inline-flex h-9 w-9 cursor-pointer items-center justify-center rounded-full border border-subtle bg-surface/80 text-ink transition-colors hover:bg-muted"
+          @click="uiStore.notificationDrawerOpen = true"
+        >
+          <Bell class="h-4 w-4 text-ink" />
+          <span
+            v-if="unreadCount > 0"
+            class="absolute -top-1 -right-1 inline-flex h-4 min-w-4 items-center justify-center rounded-full bg-terracotta px-1 font-mono text-[10px] font-bold text-white tabular-nums"
+          >
+            {{ unreadBadgeText }}
+          </span>
         </button>
 
         <button

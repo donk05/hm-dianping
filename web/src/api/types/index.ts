@@ -267,3 +267,19 @@ export interface PasswordForm {
   code: string
   newPassword: string
 }
+
+export interface NotificationItem {
+  id: string
+  userId: string
+  actorId: string
+  type: 1 | 2 | 3 // 1 点赞笔记 | 2 评论回复 | 3 新增关注
+  targetType: 1 | 2 | 3 // 1 笔记 | 2 评论 | 3 用户
+  targetId: string
+  content?: string | null
+  isRead: number // 0 未读 | 1 已读
+  createTime?: string | null
+  actorNickName?: string | null
+  actorIcon?: string | null
+  targetTitle?: string | null
+  targetCover?: string | null
+}

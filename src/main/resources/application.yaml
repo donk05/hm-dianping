@@ -67,3 +67,7 @@ rocketmq:
   order-timeout-scan-interval-ms: ${ROCKETMQ_ORDER_TIMEOUT_SCAN_INTERVAL_MS:60000}
   order-timeout-initial-delay-ms: ${ROCKETMQ_ORDER_TIMEOUT_INITIAL_DELAY_MS:15000}
   order-timeout-batch-size: ${ROCKETMQ_ORDER_TIMEOUT_BATCH_SIZE:100}
+  interaction-enabled: ${ROCKETMQ_INTERACTION_ENABLED:true}
+  interaction-consumer-group: ${ROCKETMQ_INTERACTION_CONSUMER_GROUP:hmdp-interaction-consumer}
+  interaction-topic: ${ROCKETMQ_INTERACTION_TOPIC:hmdp-interaction-topic}
+  interaction-tag: ${ROCKETMQ_INTERACTION_TAG:INTERACTION_EVENT}

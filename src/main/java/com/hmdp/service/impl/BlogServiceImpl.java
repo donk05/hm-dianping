@@ -14,10 +14,12 @@ import com.hmdp.dto.UserDTO;
 import com.hmdp.entity.Blog;
 import com.hmdp.entity.Favorite;
 import com.hmdp.entity.Follow;
+import com.hmdp.entity.Notification;
 import com.hmdp.entity.Shop;
 import com.hmdp.entity.User;
 import com.hmdp.mapper.BlogMapper;
 import com.hmdp.mapper.FavoriteMapper;
+import com.hmdp.mq.InteractionEventProducer;
 import com.hmdp.service.IBlogService;
 import com.hmdp.service.IFollowService;
 import com.hmdp.service.IShopService;
@@ -28,6 +30,7 @@ import com.hmdp.utils.UserHolder;
 import lombok.extern.slf4j.Slf4j;
 import org.redisson.api.RLock;
 import org.redisson.api.RedissonClient;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.dao.DataAccessException;
 import org.springframework.data.redis.core.DefaultTypedTuple;
 import org.springframework.data.redis.core.HyperLogLogOperations;
@@ -94,6 +97,8 @@ public class BlogServiceImpl extends ServiceImpl<BlogMapper, Blog> implements IB
     private FavoriteMapper favoriteMapper;
     @Resource
     private UploadController uploadController;
+    @Autowired(required = false)
+    private InteractionEventProducer interactionEventProducer;
 
     @Override
     public Result queryHotBlog(Integer current) {
@@ -233,6 +238,16 @@ public class BlogServiceImpl extends ServiceImpl<BlogMapper, Blog> implements IB
                 }
                 stringRedisTemplate.opsForZSet().add(key, userId.toString(), System.currentTimeMillis());
                 blog.setLiked(currentLiked + 1);
+                if (interactionEventProducer != null) {
+                    interactionEventProducer.sendInteractionSafely(
+                            blog.getUserId(),
+                            userId,
+                            Notification.TYPE_LIKE,
+                            Notification.TARGET_BLOG,
+                            blog.getId(),
+                            blog.getTitle()
+                    );
+                }
             } else {
                 boolean updated = update(new UpdateWrapper<Blog>()
                         .setSql("liked = CASE WHEN liked IS NOT NULL AND liked > 0 THEN liked - 1 ELSE 0 END")

@@ -6,6 +6,16 @@
     <meta name="description" content="城隅 · CORNER — 发现城市角落里的好店、好价与好故事" />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <title>城隅 · CORNER — 发现城市角落里的好店、好价与好故事</title>
+    <script>
+      ;(function () {
+        try {
+          var t = localStorage.getItem('corner_theme_mode')
+          if (t === 'dark' || (!t && window.matchMedia('(prefers-color-scheme: dark)').matches)) {
+            document.documentElement.classList.add('dark')
+          }
+        } catch (e) {}
+      })()
+    </script>
   </head>
   <body class="bg-paper text-ink antialiased selection:bg-terracotta/15 selection:text-terracotta">
     <div id="app"></div>

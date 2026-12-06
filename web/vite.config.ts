@@ -32,8 +32,19 @@ export default defineConfig({
     rollupOptions: {
       output: {
         manualChunks: {
-          'vue-vendor': ['vue', 'vue-router', 'pinia', '@tanstack/vue-query'],
-          'ui-vendor': ['reka-ui', 'lucide-vue-next', 'embla-carousel-vue', 'vue-sonner'],
+          'vue-core': ['vue', 'vue-router', 'pinia'],
+          'query-net': ['@tanstack/vue-query', 'axios', 'dayjs'],
+          'ui-primitives': [
+            'reka-ui',
+            'vue-sonner',
+            'embla-carousel-vue',
+            'class-variance-authority',
+            'clsx',
+            'tailwind-merge',
+          ],
+          icons: ['lucide-vue-next'],
+          motion: ['motion-v'],
+          'utils-extra': ['@vueuse/core', '@tanstack/vue-virtual', 'qrcode'],
         },
       },
     },

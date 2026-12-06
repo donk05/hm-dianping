@@ -12,7 +12,7 @@ export function cn(...inputs: ClassValue[]) {
  * 2. 已包含 /imgs/ 前缀原样返回
  * 3. 其他相对路径（如 /types/ms.png、/blogs/1/2/x.jpg、seed/...）统一补全 /imgs 前缀
  */
-export function resolveImage(raw?: string | null, fallback = '/imgs/seed/photos/hero-coffee-bar.jpg'): string {
+export function resolveImage(raw?: string | null, fallback = '/imgs/seed/photos/hero-coffee-bar.webp'): string {
   if (!raw || !raw.trim()) {
     return fallback
   }

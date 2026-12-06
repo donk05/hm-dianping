@@ -33,4 +33,10 @@ public class RocketMQProperties {
     private long orderTimeoutScanIntervalMs = 60000L;
     private long orderTimeoutInitialDelayMs = 15000L;
     private int orderTimeoutBatchSize = 100;
+
+    /** 互动消息通知（O5）独立 Topic 与消费组 */
+    private boolean interactionEnabled = true;
+    private String interactionConsumerGroup = "hmdp-interaction-consumer";
+    private String interactionTopic = "hmdp-interaction-topic";
+    private String interactionTag = "INTERACTION_EVENT";
 }

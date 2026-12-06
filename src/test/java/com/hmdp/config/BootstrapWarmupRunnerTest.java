@@ -5,8 +5,10 @@ import com.hmdp.entity.Blog;
 import com.hmdp.entity.Follow;
 import com.hmdp.entity.SeckillVoucher;
 import com.hmdp.entity.Shop;
+import com.hmdp.entity.UserSign;
 import com.hmdp.entity.Voucher;
 import com.hmdp.entity.VoucherOrder;
+import com.hmdp.mapper.UserSignMapper;
 import com.hmdp.mapper.VoucherOrderMapper;
 import com.hmdp.service.IBlogService;
 import com.hmdp.service.IFollowService;
@@ -25,8 +27,10 @@ import org.springframework.data.redis.core.ValueOperations;
 import org.springframework.data.redis.core.ZSetOperations;
 import org.springframework.test.util.ReflectionTestUtils;
 
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.Collections;
+import java.util.concurrent.TimeUnit;
 
 import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -47,6 +51,7 @@ class BootstrapWarmupRunnerTest {
     private VoucherOrderMapper voucherOrderMapper;
     private IBlogService blogService;
     private IFollowService followService;
+    private UserSignMapper userSignMapper;
     private BootstrapWarmupRunner runner;
 
     @BeforeEach
@@ -71,6 +76,7 @@ class BootstrapWarmupRunnerTest {
         voucherOrderMapper = mock(VoucherOrderMapper.class);
         blogService = mock(IBlogService.class);
         followService = mock(IFollowService.class);
+        userSignMapper = mock(UserSignMapper.class);
 
         runner = new BootstrapWarmupRunner();
         ReflectionTestUtils.setField(runner, "stringRedisTemplate", stringRedisTemplate);
@@ -80,6 +86,7 @@ class BootstrapWarmupRunnerTest {
         ReflectionTestUtils.setField(runner, "voucherOrderMapper", voucherOrderMapper);
         ReflectionTestUtils.setField(runner, "blogService", blogService);
         ReflectionTestUtils.setField(runner, "followService", followService);
+        ReflectionTestUtils.setField(runner, "userSignMapper", userSignMapper);
     }
 
     @Test
@@ -104,6 +111,9 @@ class BootstrapWarmupRunnerTest {
                 .setCreateTime(LocalDateTime.now().minusHours(2));
         when(blogService.list()).thenReturn(Collections.singletonList(blog));
         when(followService.list()).thenReturn(Collections.singletonList(new Follow().setUserId(1L).setFollowUserId(2L)));
+        LocalDate today = LocalDate.now();
+        when(userSignMapper.selectList(any(QueryWrapper.class)))
+                .thenReturn(Collections.singletonList(new UserSign().setUserId(1L).setSignDate(today)));
 
         runner.run(new DefaultApplicationArguments());
 
@@ -113,6 +123,8 @@ class BootstrapWarmupRunnerTest {
         verify(setOps, times(1)).add(RedisConstants.SECKILL_ORDER_KEY + 10L, "5");
         verify(zSetOps, times(1)).add(eq(RedisConstants.BLOG_HOT_KEY), anySet());
         verify(zSetOps, times(1)).add(eq(RedisConstants.FEED_KEY + 1L), anySet());
+        verify(valueOps, times(1)).setBit(startsWith(RedisConstants.USER_SIGN_KEY + "1:"), eq((long) (today.getDayOfMonth() - 1)), eq(true));
+        verify(stringRedisTemplate, times(1)).expire(startsWith(RedisConstants.USER_SIGN_KEY + "1:"), eq(RedisConstants.USER_SIGN_TTL_DAYS), eq(TimeUnit.DAYS));
 
         assertTrue(BootstrapWarmupRunner.computeHotScore(blog, LocalDateTime.now()) > 0.0D);
     }

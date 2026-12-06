@@ -159,7 +159,7 @@ function goShop(shop: Shop) {
         "
         @click="selectType(t.id)"
       >
-        <img :src="resolveImage(t.icon)" :alt="t.name" class="h-4 w-4 rounded-sm" />
+        <img :src="resolveImage(t.icon)" :alt="t.name" loading="lazy" decoding="async" class="h-4 w-4 rounded-sm" />
         <span>{{ t.name }}</span>
       </button>
     </div>
@@ -235,6 +235,7 @@ function goShop(shop: Shop) {
             :alt="shop.name"
             class="h-24 w-28 shrink-0 rounded-xl object-cover sm:h-28 sm:w-36"
             loading="lazy"
+            decoding="async"
           />
           <div class="flex min-w-0 flex-1 flex-col justify-between">
             <div>

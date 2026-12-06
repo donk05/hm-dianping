@@ -46,7 +46,7 @@ const aspectRatioStyle = computed(() => {
 })
 
 const finalSrc = computed(() =>
-  errored.value ? '/imgs/seed/photos/hero-coffee-bar.jpg' : resolveImage(props.src)
+  errored.value ? '/imgs/seed/photos/hero-coffee-bar.webp' : resolveImage(props.src)
 )
 </script>
 

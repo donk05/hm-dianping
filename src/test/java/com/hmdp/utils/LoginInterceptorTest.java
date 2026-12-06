@@ -73,6 +73,10 @@ class LoginInterceptorTest {
         assertUnauthorized("GET", "/user/me");
         assertUnauthorized("GET", "/blog/of/me");
         assertUnauthorized("GET", "/blog/of/follow");
+        // O5 互动消息接口必须登录访问
+        assertUnauthorized("GET", "/notification/unread-count");
+        assertUnauthorized("GET", "/notification/list");
+        assertUnauthorized("PUT", "/notification/read-all");
     }
 
     @Test

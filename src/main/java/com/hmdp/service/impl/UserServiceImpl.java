@@ -17,9 +17,11 @@ import com.hmdp.dto.UserProfileFormDTO;
 import com.hmdp.entity.Blog;
 import com.hmdp.entity.User;
 import com.hmdp.entity.UserInfo;
+import com.hmdp.entity.UserSign;
 import com.hmdp.mapper.BlogMapper;
 import com.hmdp.mapper.UserInfoMapper;
 import com.hmdp.mapper.UserMapper;
+import com.hmdp.mapper.UserSignMapper;
 import com.hmdp.service.IUserService;
 import com.hmdp.utils.PasswordEncoder;
 import com.hmdp.utils.RedisConstants;
@@ -29,21 +31,27 @@ import com.hmdp.utils.UserHolder;
 import lombok.extern.slf4j.Slf4j;
 import org.redisson.api.RLock;
 import org.redisson.api.RedissonClient;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.data.redis.connection.BitFieldSubCommands;
 import org.springframework.data.redis.core.HyperLogLogOperations;
 import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 
 import javax.annotation.Resource;
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.concurrent.TimeUnit;
 
 /**
@@ -78,6 +86,9 @@ public class UserServiceImpl extends ServiceImpl<UserMapper, User> implements IU
 
     @Resource
     private BlogMapper blogMapper;
+
+    @Autowired(required = false)
+    private UserSignMapper userSignMapper;
 
     @Override
     public Result sendCode(String phone) {
@@ -232,7 +243,6 @@ public class UserServiceImpl extends ServiceImpl<UserMapper, User> implements IU
                     .eq("id", userId)
                     .set("nick_name", normalizedNickName));
             currentUser.setNickName(normalizedNickName);
-            syncLoginTokenHashFieldSafely(token, "nickName", normalizedNickName);
         }
 
         if (userInfoMapper != null) {
@@ -281,6 +291,8 @@ public class UserServiceImpl extends ServiceImpl<UserMapper, User> implements IU
         if (freshUser != null) {
             syncLoginTokenHashFieldSafely(token, "nickName", StrUtil.nullToEmpty(freshUser.getNickName()));
             syncLoginTokenHashFieldSafely(token, "icon", StrUtil.nullToEmpty(freshUser.getIcon()));
+        } else if (normalizedNickName != null) {
+            syncLoginTokenHashFieldSafely(token, "nickName", normalizedNickName);
         }
         return Result.ok(updatedDto);
     }
@@ -347,20 +359,51 @@ public class UserServiceImpl extends ServiceImpl<UserMapper, User> implements IU
         return Result.ok(dto);
     }
 
+    @Transactional(rollbackFor = Exception.class)
     @Override
     public Result sign() {
         UserDTO currentUser = UserHolder.getUser();
         if (currentUser == null || currentUser.getId() == null) {
             return Result.fail("请先登录");
         }
+        Long userId = currentUser.getId();
         LocalDateTime now = currentDateTime();
-        String key = buildSignKey(currentUser.getId(), now);
+        LocalDate today = now.toLocalDate();
         int dayOfMonth = now.getDayOfMonth();
+        String key = buildSignKey(userId, now);
+
+        boolean firstSignToday;
+        if (userSignMapper != null) {
+            // DB 真源先行 + (user_id, sign_date) 唯一约束原子幂等，即使 Redis FLUSHDB 也不会重复发放积分
+            UserSign record = new UserSign()
+                    .setUserId(userId)
+                    .setSignDate(today);
+            try {
+                userSignMapper.insert(record);
+                firstSignToday = true;
+            } catch (DuplicateKeyException ignored) {
+                firstSignToday = false;
+            }
+            int creditsEarned = 0;
+            if (firstSignToday) {
+                awardSignCreditsSafely(userId, DAILY_SIGN_CREDITS);
+                creditsEarned = DAILY_SIGN_CREDITS;
+            }
+            runAfterCommit(() -> syncSignBitAfterCommitSafely(userId, now));
+            Map<String, Object> result = new HashMap<>(4);
+            result.put("signedToday", true);
+            result.put("firstSignToday", firstSignToday);
+            result.put("creditsEarned", creditsEarned);
+            return Result.ok(result);
+        }
+
+        // 无 UserSignMapper 时的纯 Redis 降级兼容路径
         Boolean previousBit = stringRedisTemplate.opsForValue().setBit(key, dayOfMonth - 1, true);
-        boolean firstSignToday = !Boolean.TRUE.equals(previousBit);
+        expireSignKeySafely(key);
+        firstSignToday = !Boolean.TRUE.equals(previousBit);
         int creditsEarned = 0;
         if (firstSignToday) {
-            awardSignCreditsSafely(currentUser.getId(), DAILY_SIGN_CREDITS);
+            awardSignCreditsSafely(userId, DAILY_SIGN_CREDITS);
             creditsEarned = DAILY_SIGN_CREDITS;
         }
         Map<String, Object> result = new HashMap<>(4);
@@ -577,22 +620,154 @@ public class UserServiceImpl extends ServiceImpl<UserMapper, User> implements IU
     private long querySignBits(Long userId, LocalDateTime now) {
         String key = buildSignKey(userId, now);
         int dayOfMonth = now.getDayOfMonth();
-        List<Long> result = stringRedisTemplate.opsForValue().bitField(
-                key,
-                BitFieldSubCommands.create()
-                        .get(BitFieldSubCommands.BitFieldType.unsigned(dayOfMonth))
-                        .valueAt(0));
-        if (result == null || result.isEmpty() || result.get(0) == null) {
+        try {
+            List<Long> result = stringRedisTemplate.opsForValue().bitField(
+                    key,
+                    BitFieldSubCommands.create()
+                            .get(BitFieldSubCommands.BitFieldType.unsigned(dayOfMonth))
+                            .valueAt(0));
+            long bits = (result == null || result.isEmpty() || result.get(0) == null) ? 0L : result.get(0);
+            if (bits > 0L || userSignMapper == null) {
+                return bits;
+            }
+            // bits == 0 时区分“本月确实未打卡（含空占位）”与“Redis 冷启动/清空未命中”
+            if (Boolean.TRUE.equals(stringRedisTemplate.hasKey(key))) {
+                return 0L;
+            }
+            return rebuildSignBitMapFromDb(userId, now, null);
+        } catch (Exception e) {
+            log.warn("读取 Redis 签到 BitMap 失败，回源数据库兜底, userId={}, key={}", userId, key, e);
+            if (userSignMapper == null) {
+                return 0L;
+            }
+            return computeSignBitsFromDates(queryMonthSignedDaysFromDb(userId, now.toLocalDate()), dayOfMonth);
+        }
+    }
+
+    private void syncSignBitAfterCommitSafely(Long userId, LocalDateTime now) {
+        if (stringRedisTemplate == null || userId == null || now == null) {
+            return;
+        }
+        String key = buildSignKey(userId, now);
+        int dayOfMonth = now.getDayOfMonth();
+        try {
+            if (Boolean.TRUE.equals(stringRedisTemplate.hasKey(key))) {
+                stringRedisTemplate.opsForValue().setBit(key, dayOfMonth - 1, true);
+                expireSignKeySafely(key);
+            } else {
+                // 防止 Redis 清空后直接 SETBIT 造成“仅有今天一位”的残缺位图：按整月从 DB 完整重建
+                rebuildSignBitMapFromDb(userId, now, dayOfMonth);
+            }
+        } catch (Exception e) {
+            log.warn("签到提交后同步 Redis BitMap 失败（DB 已落盘，读路径将自动回源重建）, userId={}, key={}",
+                    userId, key, e);
+        }
+    }
+
+    private long rebuildSignBitMapFromDb(Long userId, LocalDateTime now, Integer ensuredDayOfMonth) {
+        LocalDate today = now.toLocalDate();
+        int dayOfMonth = today.getDayOfMonth();
+        Set<Integer> signedDays = queryMonthSignedDaysFromDb(userId, today);
+        if (ensuredDayOfMonth != null && ensuredDayOfMonth >= 1 && ensuredDayOfMonth <= dayOfMonth) {
+            signedDays.add(ensuredDayOfMonth);
+        }
+        String key = buildSignKey(userId, now);
+        try {
+            if (signedDays.isEmpty()) {
+                // 原子 SET NX 写入 1 字节全零占位并设短 TTL，防穿透且不覆盖并发写入的真实签到
+                stringRedisTemplate.opsForValue().setIfAbsent(
+                        key,
+                        "\u0000",
+                        RedisConstants.USER_SIGN_EMPTY_TTL_MINUTES,
+                        TimeUnit.MINUTES
+                );
+            } else {
+                for (Integer day : signedDays) {
+                    stringRedisTemplate.opsForValue().setBit(key, day - 1, true);
+                }
+                expireSignKeySafely(key);
+            }
+        } catch (Exception e) {
+            log.warn("回填 Redis 签到 BitMap 失败，直接返回 DB 计算结果, userId={}, key={}", userId, key, e);
+        }
+        return computeSignBitsFromDates(signedDays, dayOfMonth);
+    }
+
+    private Set<Integer> queryMonthSignedDaysFromDb(Long userId, LocalDate today) {
+        Set<Integer> days = new LinkedHashSet<>();
+        if (userSignMapper == null || userId == null || today == null) {
+            return days;
+        }
+        LocalDate monthStart = today.withDayOfMonth(1);
+        List<UserSign> records = userSignMapper.selectList(new QueryWrapper<UserSign>()
+                .select("sign_date")
+                .eq("user_id", userId)
+                .ge("sign_date", monthStart)
+                .le("sign_date", today));
+        if (records == null || records.isEmpty()) {
+            return days;
+        }
+        for (UserSign r : records) {
+            if (r != null && r.getSignDate() != null) {
+                int d = r.getSignDate().getDayOfMonth();
+                if (d >= 1 && d <= today.getDayOfMonth()) {
+                    days.add(d);
+                }
+            }
+        }
+        return days;
+    }
+
+    private long computeSignBitsFromDates(Set<Integer> signedDays, int dayOfMonth) {
+        if (signedDays == null || signedDays.isEmpty() || dayOfMonth <= 0) {
             return 0L;
         }
-        return result.get(0);
+        long bits = 0L;
+        for (Integer day : signedDays) {
+            if (day != null && day >= 1 && day <= dayOfMonth) {
+                bits |= (1L << (dayOfMonth - day));
+            }
+        }
+        return bits;
+    }
+
+    private void expireSignKeySafely(String key) {
+        if (stringRedisTemplate == null || StrUtil.isBlank(key)) {
+            return;
+        }
+        try {
+            stringRedisTemplate.expire(key, RedisConstants.USER_SIGN_TTL_DAYS, TimeUnit.DAYS);
+        } catch (Exception e) {
+            log.warn("设置签到 BitMap TTL 失败，降级忽略, key={}", key, e);
+        }
+    }
+
+    private void runAfterCommit(Runnable action) {
+        if (action == null) {
+            return;
+        }
+        if (TransactionSynchronizationManager.isSynchronizationActive()) {
+            TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+                @Override
+                public void afterCommit() {
+                    action.run();
+                }
+            });
+        } else {
+            action.run();
+        }
     }
 
     private int countConsecutiveDays(long bits) {
+        if (bits == 0L) {
+            return 0;
+        }
+        // 若今日已签从今日(bit 0)起算；若今日尚未打卡但昨日已签，从昨日(bit 1)起保留有效连签天数，避免次日零点连签瞬间归零
+        long cursor = (bits & 1L) == 1L ? bits : (bits >>> 1);
         int count = 0;
-        while ((bits & 1L) == 1L) {
+        while ((cursor & 1L) == 1L) {
             count++;
-            bits >>>= 1;
+            cursor >>>= 1;
         }
         return count;
     }

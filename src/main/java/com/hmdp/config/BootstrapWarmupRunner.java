@@ -5,8 +5,10 @@ import com.hmdp.entity.Blog;
 import com.hmdp.entity.Follow;
 import com.hmdp.entity.SeckillVoucher;
 import com.hmdp.entity.Shop;
+import com.hmdp.entity.UserSign;
 import com.hmdp.entity.Voucher;
 import com.hmdp.entity.VoucherOrder;
+import com.hmdp.mapper.UserSignMapper;
 import com.hmdp.mapper.VoucherOrderMapper;
 import com.hmdp.service.IBlogService;
 import com.hmdp.service.IFollowService;
@@ -15,6 +17,7 @@ import com.hmdp.service.IShopService;
 import com.hmdp.service.IVoucherService;
 import com.hmdp.utils.RedisConstants;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.ApplicationArguments;
 import org.springframework.boot.ApplicationRunner;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
@@ -27,8 +30,10 @@ import org.springframework.stereotype.Component;
 
 import javax.annotation.Resource;
 import java.time.Duration;
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.ZoneId;
+import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
@@ -38,6 +43,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
+import java.util.concurrent.TimeUnit;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 
@@ -51,6 +57,7 @@ import java.util.stream.Collectors;
 public class BootstrapWarmupRunner implements ApplicationRunner {
 
     private static final List<String> SAMPLE_LIKER_USER_IDS = Arrays.asList("2", "3", "5", "10");
+    private static final DateTimeFormatter SIGN_MONTH_FORMATTER = DateTimeFormatter.ofPattern("yyyyMM");
 
     @Resource
     private StringRedisTemplate stringRedisTemplate;
@@ -66,6 +73,8 @@ public class BootstrapWarmupRunner implements ApplicationRunner {
     private IBlogService blogService;
     @Resource
     private IFollowService followService;
+    @Autowired(required = false)
+    private UserSignMapper userSignMapper;
 
     @Override
     public void run(ApplicationArguments args) {
@@ -73,8 +82,9 @@ public class BootstrapWarmupRunner implements ApplicationRunner {
         int seckillCount = warmupSeckillSafely();
         int blogCount = warmupBlogsAndHotRankSafely();
         int feedCount = warmupFanFeedsSafely();
-        log.info("BootstrapWarmupRunner 幂等预热完成: shopGeo={}, seckillVouchers={}, blogs={}, fanInboxes={}",
-                geoCount, seckillCount, blogCount, feedCount);
+        int signUserCount = warmupCurrentMonthSignsSafely();
+        log.info("BootstrapWarmupRunner 幂等预热完成: shopGeo={}, seckillVouchers={}, blogs={}, fanInboxes={}, signUsers={}",
+                geoCount, seckillCount, blogCount, feedCount, signUserCount);
     }
 
     int warmupShopGeoSafely() {
@@ -276,6 +286,45 @@ public class BootstrapWarmupRunner implements ApplicationRunner {
             return inboxCount;
         } catch (Exception e) {
             log.warn("启动预热关注收件箱失败，已降级跳过", e);
+            return 0;
+        }
+    }
+
+    int warmupCurrentMonthSignsSafely() {
+        if (userSignMapper == null) {
+            return 0;
+        }
+        try {
+            LocalDate today = LocalDate.now();
+            LocalDate monthStart = today.withDayOfMonth(1);
+            List<UserSign> signs = userSignMapper.selectList(new QueryWrapper<UserSign>()
+                    .select("user_id", "sign_date")
+                    .ge("sign_date", monthStart)
+                    .le("sign_date", today));
+            if (signs == null || signs.isEmpty()) {
+                return 0;
+            }
+            Map<Long, Set<Integer>> daysByUser = new HashMap<>();
+            for (UserSign s : signs) {
+                if (s == null || s.getUserId() == null || s.getSignDate() == null) {
+                    continue;
+                }
+                int day = s.getSignDate().getDayOfMonth();
+                if (day >= 1 && day <= today.getDayOfMonth()) {
+                    daysByUser.computeIfAbsent(s.getUserId(), k -> new HashSet<>()).add(day);
+                }
+            }
+            String monthSuffix = today.format(SIGN_MONTH_FORMATTER);
+            for (Map.Entry<Long, Set<Integer>> entry : daysByUser.entrySet()) {
+                String key = RedisConstants.USER_SIGN_KEY + entry.getKey() + ":" + monthSuffix;
+                for (Integer day : entry.getValue()) {
+                    stringRedisTemplate.opsForValue().setBit(key, day - 1, true);
+                }
+                stringRedisTemplate.expire(key, RedisConstants.USER_SIGN_TTL_DAYS, TimeUnit.DAYS);
+            }
+            return daysByUser.size();
+        } catch (Exception e) {
+            log.warn("启动预热当月签到 BitMap 失败，已降级跳过（首次查询时将按需回源重建）", e);
             return 0;
         }
     }

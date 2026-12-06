@@ -10,11 +10,13 @@ import com.hmdp.dto.Result;
 import com.hmdp.dto.UserDTO;
 import com.hmdp.entity.Blog;
 import com.hmdp.entity.Follow;
+import com.hmdp.entity.Notification;
 import com.hmdp.entity.User;
 import com.hmdp.entity.UserInfo;
 import com.hmdp.mapper.BlogMapper;
 import com.hmdp.mapper.FollowMapper;
 import com.hmdp.mapper.UserInfoMapper;
+import com.hmdp.mq.InteractionEventProducer;
 import com.hmdp.service.IFollowService;
 import com.hmdp.service.IUserService;
 import com.hmdp.utils.RedisConstants;
@@ -24,6 +26,7 @@ import lombok.extern.slf4j.Slf4j;
 import org.redisson.api.RLock;
 import org.redisson.api.RedissonClient;
 import org.springframework.aop.framework.AopContext;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.stereotype.Service;
@@ -69,6 +72,8 @@ public class FollowServiceImpl extends ServiceImpl<FollowMapper, Follow> impleme
     private UserInfoMapper userInfoMapper;
     @Resource
     private RedissonClient redissonClient;
+    @Autowired(required = false)
+    private InteractionEventProducer interactionEventProducer;
 
     @Override
     public Result follow(Long followUserId, Boolean isFollow) {
@@ -125,7 +130,19 @@ public class FollowServiceImpl extends ServiceImpl<FollowMapper, Follow> impleme
                 return Result.fail("关注失败");
             }
             adjustFollowCountersInTx(userId, followUserId, true);
-            runAfterCommit(() -> syncFollowCacheAfterFollow(userId, followUserId));
+            runAfterCommit(() -> {
+                syncFollowCacheAfterFollow(userId, followUserId);
+                if (interactionEventProducer != null) {
+                    interactionEventProducer.sendInteractionSafely(
+                            followUserId,
+                            userId,
+                            Notification.TYPE_FOLLOW,
+                            Notification.TARGET_USER,
+                            userId,
+                            "关注了你"
+                    );
+                }
+            });
             return Result.ok();
         }
 
