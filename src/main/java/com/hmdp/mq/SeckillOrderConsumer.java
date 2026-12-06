@@ -2,7 +2,6 @@ package com.hmdp.mq;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.hmdp.config.RocketMQProperties;
-import com.hmdp.entity.SeckillOrderOutbox;
 import com.hmdp.service.impl.SeckillOrderOutboxService;
 import com.hmdp.service.impl.VoucherOrderTransactionService;
 import com.hmdp.utils.SeckillCompensationUtils;
@@ -35,6 +34,8 @@ public class SeckillOrderConsumer implements MessageListenerConcurrently {
     private SeckillCompensationUtils compensationUtils;
     @Resource
     private SeckillOrderDispatchService dispatchService;
+    @Resource
+    private OrderTimeoutProducer orderTimeoutProducer;
     @Resource
     private RedissonClient redissonClient;
     @Resource
@@ -77,6 +78,16 @@ public class SeckillOrderConsumer implements MessageListenerConcurrently {
                     transactionService.createOrder(orderMessage);
             switch (result) {
                 case CREATED:
+                    // DB 订单事务已提交：先执行 Redis 完成收尾，再异步注册 15 分钟超时定时关单消息（F3 规则）
+                    compensationUtils.markCompleted(orderMessage);
+                    if (orderTimeoutProducer != null) {
+                        orderTimeoutProducer.sendTimeoutCloseSafely(
+                                orderMessage.getOrderId(),
+                                orderMessage.getUserId(),
+                                orderMessage.getVoucherId()
+                        );
+                    }
+                    return ConsumeConcurrentlyStatus.CONSUME_SUCCESS;
                 case ALREADY_EXISTS:
                     // DB 事务已经提交；Redis 状态更新失败时让 MQ 重试。
                     compensationUtils.markCompleted(orderMessage);
@@ -88,6 +99,7 @@ public class SeckillOrderConsumer implements MessageListenerConcurrently {
                             false);
                     return ConsumeConcurrentlyStatus.CONSUME_SUCCESS;
                 case STOCK_NOT_ENOUGH:
+                case VOUCHER_INVALID:
                     compensateBusinessFailure(orderMessage,
                             "database business validation failed: " + result,
                             true);

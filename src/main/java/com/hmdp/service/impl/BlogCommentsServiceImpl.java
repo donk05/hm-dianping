@@ -10,8 +10,10 @@ import com.hmdp.dto.Result;
 import com.hmdp.dto.UserDTO;
 import com.hmdp.entity.Blog;
 import com.hmdp.entity.BlogComments;
+import com.hmdp.entity.Notification;
 import com.hmdp.entity.User;
 import com.hmdp.mapper.BlogCommentsMapper;
+import com.hmdp.mq.InteractionEventProducer;
 import com.hmdp.service.IBlogCommentsService;
 import com.hmdp.service.IBlogService;
 import com.hmdp.service.IUserService;
@@ -21,6 +23,7 @@ import com.hmdp.utils.UserHolder;
 import lombok.extern.slf4j.Slf4j;
 import org.redisson.api.RLock;
 import org.redisson.api.RedissonClient;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.dao.DataAccessException;
 import org.springframework.data.redis.core.RedisOperations;
 import org.springframework.data.redis.core.SessionCallback;
@@ -62,6 +65,8 @@ public class BlogCommentsServiceImpl extends ServiceImpl<BlogCommentsMapper, Blo
     private StringRedisTemplate stringRedisTemplate;
     @Resource
     private RedissonClient redissonClient;
+    @Autowired(required = false)
+    private InteractionEventProducer interactionEventProducer;
 
     @Transactional(rollbackFor = Exception.class)
     @Override
@@ -143,6 +148,32 @@ public class BlogCommentsServiceImpl extends ServiceImpl<BlogCommentsMapper, Blo
         if (!updated) {
             throw new IllegalStateException("更新笔记评论数失败, blogId=" + blogId);
         }
+        final Long blogAuthorId = blog.getUserId();
+        final Long finalReplyToUserId = replyToUserId;
+        final Long actorId = loginUser.getId();
+        runAfterCommit(() -> {
+            blogService.refreshBlogHotScoreSafely(blogId);
+            if (interactionEventProducer != null) {
+                interactionEventProducer.sendInteractionSafely(
+                        blogAuthorId,
+                        actorId,
+                        Notification.TYPE_COMMENT,
+                        Notification.TARGET_BLOG,
+                        blogId,
+                        trimmedContent
+                );
+                if (finalReplyToUserId != null && !Objects.equals(finalReplyToUserId, blogAuthorId)) {
+                    interactionEventProducer.sendInteractionSafely(
+                            finalReplyToUserId,
+                            actorId,
+                            Notification.TYPE_COMMENT,
+                            Notification.TARGET_BLOG,
+                            blogId,
+                            trimmedContent
+                    );
+                }
+            }
+        });
 
         entity.setNickName(loginUser.getNickName());
         entity.setIcon(loginUser.getIcon());
@@ -411,7 +442,13 @@ public class BlogCommentsServiceImpl extends ServiceImpl<BlogCommentsMapper, Blo
                     .eq("id", comment.getBlogId()));
         }
 
-        runAfterCommit(() -> deleteCommentLikeKeySafely(id));
+        Long targetBlogId = comment.getBlogId();
+        runAfterCommit(() -> {
+            deleteCommentLikeKeySafely(id);
+            if (targetBlogId != null) {
+                blogService.refreshBlogHotScoreSafely(targetBlogId);
+            }
+        });
         return Result.ok(delta);
     }
 

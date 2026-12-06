@@ -4,6 +4,7 @@ import com.baomidou.mybatisplus.extension.service.IService;
 import com.hmdp.dto.LoginFormDTO;
 import com.hmdp.dto.PasswordFormDTO;
 import com.hmdp.dto.Result;
+import com.hmdp.dto.UserProfileFormDTO;
 import com.hmdp.entity.User;
 
 /**
@@ -25,6 +26,12 @@ public interface IUserService extends IService<User> {
     Result logout(String token);
 
     Result updatePassword(PasswordFormDTO passwordForm);
+
+    Result updateProfile(UserProfileFormDTO form, String token);
+
+    Result updateAvatar(String avatarPath, String token);
+
+    Result queryCreatorDashboard();
 
     Result sign();
 

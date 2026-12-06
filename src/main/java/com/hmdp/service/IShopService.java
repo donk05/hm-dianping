@@ -16,6 +16,8 @@ public interface IShopService extends IService<Shop> {
 
     Result queryById(Long id);
 
+    Result queryById(Long id, String clientFingerprint);
+
     Result saveShop(Shop shop);
 
     Result update(Shop shop);
@@ -23,6 +25,12 @@ public interface IShopService extends IService<Shop> {
     Result queryShopByType(Integer typeId, Integer current, Double x, Double y);
 
     Result queryShopByType(Integer typeId, Integer current, Double x, Double y, String sortBy, Double distance);
+
+    Result queryShopByType(Integer typeId, Integer current, Double x, Double y, String sortBy, Double distance,
+                           Long minPrice, Long maxPrice);
+
+    Result queryShopWithin(Double minX, Double maxX, Double minY, Double maxY,
+                           Integer typeId, Long minPrice, Long maxPrice, String sortBy, Integer limit);
 
     Result queryShopByName(String name, Integer current);
 

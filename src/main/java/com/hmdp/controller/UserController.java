@@ -4,8 +4,10 @@ package com.hmdp.controller;
 import cn.hutool.core.bean.BeanUtil;
 import com.hmdp.dto.LoginFormDTO;
 import com.hmdp.dto.PasswordFormDTO;
+import com.hmdp.dto.PublicUserInfoDTO;
 import com.hmdp.dto.Result;
 import com.hmdp.dto.UserDTO;
+import com.hmdp.dto.UserProfileFormDTO;
 import com.hmdp.entity.User;
 import com.hmdp.entity.UserInfo;
 import com.hmdp.service.IUserInfoService;
@@ -78,6 +80,23 @@ public class UserController {
         return userService.updatePassword(passwordForm);
     }
 
+    /**
+     * 编辑当前登录用户的个人资料（昵称、城市、简介、性别、生日）并同步刷新登录会话缓存
+     */
+    @PutMapping("/profile")
+    public Result updateProfile(@RequestBody UserProfileFormDTO profileForm, HttpServletRequest request) {
+        String token = request == null ? null : request.getHeader("authorization");
+        return userService.updateProfile(profileForm, token);
+    }
+
+    /**
+     * 当前登录用户的创作者数据看板（作品数、获赞、被收藏、阅读 UV、积分与连签）
+     */
+    @GetMapping("/dashboard")
+    public Result dashboard() {
+        return userService.queryCreatorDashboard();
+    }
+
     @GetMapping("/me")
     public Result me() {
         UserDTO user = UserHolder.getUser();
@@ -90,9 +109,21 @@ public class UserController {
         if (info == null) {
             return Result.ok();
         }
-        info.setCreateTime(null);
-        info.setUpdateTime(null);
-        return Result.ok(info);
+        UserDTO currentUser = UserHolder.getUser();
+        if (currentUser != null && userId != null && userId.equals(currentUser.getId())) {
+            info.setCreateTime(null);
+            info.setUpdateTime(null);
+            return Result.ok(info);
+        }
+        PublicUserInfoDTO publicInfo = new PublicUserInfoDTO(
+                info.getUserId(),
+                info.getCity(),
+                info.getIntroduce(),
+                info.getFans(),
+                info.getFollowee(),
+                info.getGender()
+        );
+        return Result.ok(publicInfo);
     }
 
     @GetMapping("/{id}")

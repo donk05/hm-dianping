@@ -27,6 +27,12 @@ spring:
 hmdp:
   upload:
     image-dir: ${HMDP_UPLOAD_IMAGE_DIR:}
+  seckill:
+    global-qps: ${HMDP_SECKILL_GLOBAL_QPS:300}
+    user-qps: ${HMDP_SECKILL_USER_QPS:3}
+    user-window-seconds: ${HMDP_SECKILL_USER_WINDOW_SECONDS:1}
+  order:
+    verify-secret: ${HMDP_ORDER_VERIFY_SECRET:corner-hmdp-verify-hmac-secret-2026}
 mybatis-plus:
   type-aliases-package: com.hmdp.entity # 别名扫描包
 logging:
@@ -54,3 +60,14 @@ rocketmq:
   sent-lease-seconds: ${ROCKETMQ_OUTBOX_SENT_LEASE_SECONDS:300}
   retry-interval-seconds: ${ROCKETMQ_OUTBOX_RETRY_INTERVAL_SECONDS:5}
   outbox-batch-size: ${ROCKETMQ_OUTBOX_BATCH_SIZE:100}
+  timeout-consumer-group: ${ROCKETMQ_ORDER_TIMEOUT_CONSUMER_GROUP:hmdp-order-timeout-consumer}
+  timeout-topic: ${ROCKETMQ_ORDER_TIMEOUT_TOPIC:hmdp-seckill-order-topic}
+  timeout-tag: ${ROCKETMQ_ORDER_TIMEOUT_TAG:ORDER_TIMEOUT_CLOSE}
+  order-pay-timeout-minutes: ${ROCKETMQ_ORDER_PAY_TIMEOUT_MINUTES:15}
+  order-timeout-scan-interval-ms: ${ROCKETMQ_ORDER_TIMEOUT_SCAN_INTERVAL_MS:60000}
+  order-timeout-initial-delay-ms: ${ROCKETMQ_ORDER_TIMEOUT_INITIAL_DELAY_MS:15000}
+  order-timeout-batch-size: ${ROCKETMQ_ORDER_TIMEOUT_BATCH_SIZE:100}
+  interaction-enabled: ${ROCKETMQ_INTERACTION_ENABLED:true}
+  interaction-consumer-group: ${ROCKETMQ_INTERACTION_CONSUMER_GROUP:hmdp-interaction-consumer}
+  interaction-topic: ${ROCKETMQ_INTERACTION_TOPIC:hmdp-interaction-topic}
+  interaction-tag: ${ROCKETMQ_INTERACTION_TAG:INTERACTION_EVENT}

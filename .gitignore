@@ -23,7 +23,17 @@ Thumbs.db
 docs/
 AGENTS.md
 
-# Nginx 运行时、二进制与自带模板文件（仅保留 conf/nginx.conf 与前端源码 html/hmdp/）
+# 现代前端工程 (web/) 依赖、构建与本地敏感配置
+web/node_modules/
+web/dist/
+web/.vite/
+web/coverage/
+web/playwright-report/
+web/test-results/
+web/.env*.local
+
+# Nginx 运行时、二进制、SPA 构建输出 (html/app/) 与用户动态上传目录
+# 仅保留 conf/nginx.conf 与 html/hmdp/（其中 imgs/seed/ 等种子与分类图标入库）
 nginx-1.18.0-hmdp/*.exe
 nginx-1.18.0-hmdp/**/*.pid
 nginx-1.18.0-hmdp/logs/
@@ -34,3 +44,5 @@ nginx-1.18.0-hmdp/conf/*
 !nginx-1.18.0-hmdp/conf/nginx.conf
 nginx-1.18.0-hmdp/html/*
 !nginx-1.18.0-hmdp/html/hmdp/
+nginx-1.18.0-hmdp/html/hmdp/imgs/blogs/*/
+nginx-1.18.0-hmdp/html/hmdp/imgs/avatars/

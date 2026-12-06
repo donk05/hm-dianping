@@ -1,0 +1,48 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.hmdp.mapper.VoucherOrderMapper">
+
+    <sql id="OrderDetailSelectColumns">
+        SELECT
+            vo.`id`,
+            vo.`user_id`,
+            vo.`voucher_id`,
+            v.`shop_id`,
+            vo.`pay_type`,
+            vo.`status`,
+            vo.`create_time`,
+            vo.`pay_time`,
+            vo.`use_time`,
+            vo.`refund_time`,
+            vo.`update_time`,
+            v.`title` AS `voucher_title`,
+            v.`sub_title` AS `voucher_sub_title`,
+            v.`cover` AS `voucher_cover`,
+            v.`tag` AS `voucher_tag`,
+            v.`rules` AS `voucher_rules`,
+            v.`pay_value`,
+            v.`actual_value`,
+            v.`type` AS `voucher_type`,
+            s.`name` AS `shop_name`,
+            s.`area` AS `shop_area`,
+            s.`address` AS `shop_address`
+        FROM tb_voucher_order vo
+        LEFT JOIN tb_voucher v ON vo.voucher_id = v.id
+        LEFT JOIN tb_shop s ON v.shop_id = s.id
+    </sql>
+
+    <select id="queryMyOrders" resultType="com.hmdp.dto.VoucherOrderDTO">
+        <include refid="OrderDetailSelectColumns"/>
+        WHERE vo.user_id = #{userId}
+        <if test="status != null">
+            AND vo.status = #{status}
+        </if>
+        ORDER BY vo.create_time DESC, vo.id DESC
+    </select>
+
+    <select id="queryOrderDetailById" resultType="com.hmdp.dto.VoucherOrderDTO">
+        <include refid="OrderDetailSelectColumns"/>
+        WHERE vo.id = #{id}
+        LIMIT 1
+    </select>
+</mapper>

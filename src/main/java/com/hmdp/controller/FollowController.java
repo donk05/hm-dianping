@@ -34,4 +34,18 @@ public class FollowController {
         return followService.commonFollow(followUserId);
     }
 
+    @GetMapping("/fans/{id}")
+    public Result queryFans(
+            @PathVariable("id") Long userId,
+            @RequestParam(value = "current", defaultValue = "1") Integer current) {
+        return followService.queryFans(userId, current);
+    }
+
+    @GetMapping("/followees/{id}")
+    public Result queryFollowees(
+            @PathVariable("id") Long userId,
+            @RequestParam(value = "current", defaultValue = "1") Integer current) {
+        return followService.queryFollowees(userId, current);
+    }
+
 }

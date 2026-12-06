@@ -347,14 +347,23 @@ class UserServiceImplTest {
         assertEquals(3, status.getConsecutiveDays());
         assertEquals(6, status.getMonthTotalDays());
 
-        // Not signed today: binary 101110 => today=0, consecutive=0, monthTotal=4
+        // Not signed today, but signed yesterday + 2 prior days: binary 101110 => today=0, active streak=3, monthTotal=4
         when(valueOperations.bitField(eq(expectedKey), any(BitFieldSubCommands.class)))
                 .thenReturn(Collections.singletonList(0b101110L));
 
         Result notSignedStatusRes = userService.signStatus();
         SignStatusDTO notSignedStatus = (SignStatusDTO) notSignedStatusRes.getData();
         assertFalse(notSignedStatus.getSignedToday());
-        assertEquals(0, notSignedStatus.getConsecutiveDays());
+        assertEquals(3, notSignedStatus.getConsecutiveDays());
         assertEquals(4, notSignedStatus.getMonthTotalDays());
+
+        // Missed both today AND yesterday: binary 101100 => today=0, streak broken=0, monthTotal=3
+        when(valueOperations.bitField(eq(expectedKey), any(BitFieldSubCommands.class)))
+                .thenReturn(Collections.singletonList(0b101100L));
+
+        SignStatusDTO brokenStreakStatus = (SignStatusDTO) userService.signStatus().getData();
+        assertFalse(brokenStreakStatus.getSignedToday());
+        assertEquals(0, brokenStreakStatus.getConsecutiveDays());
+        assertEquals(3, brokenStreakStatus.getMonthTotalDays());
     }
 }
